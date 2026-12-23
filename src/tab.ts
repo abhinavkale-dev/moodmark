@@ -82,8 +82,8 @@ export function tabIcon(svg: string, { state: first = "idle" }: { state?: State 
     if (once && (hidden || calm.matches)) index = last;
     show(frames[index]);
     if (!last || calm.matches || (once && index === last)) return;
-    // Browsers run timers in background tabs once a second at most, so take bigger steps there.
-    step = setTimeout(() => { index = once ? index + 1 : (index + (document.hidden ? 5 : 1)) % frames.length; draw(); }, hidden ? 1000 : 90);
+    // Browsers run timers in background tabs once a second at most, so take bigger steps there. Two never lands near edge-on twice running.
+    step = setTimeout(() => { index = once ? index + 1 : (index + (document.hidden ? 2 : 1)) % frames.length; draw(); }, hidden ? 1000 : 90);
   };
 
   const change = (next: State) => { state = next; index = 0; leaving = false; seen = !ONCE.includes(next); watch(); draw(); };
