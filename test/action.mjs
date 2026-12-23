@@ -10,7 +10,7 @@ import { LOGOS } from "../demo/logos.js";
 
 const root = mkdtempSync(join(tmpdir(), "moodmark-test-")), work = join(root, "work"), bare = join(root, "pollen/app.git"), repo = "pollen/app";
 mkdirSync(work); mkdirSync(bare, { recursive: true });
-const git = (...args) => execFileSync("git", ["-C", bare, ...args], { stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1e8 });
+const git = (...args) => execFileSync("git", ["-C", bare, "-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1e8 });
 git("init", "-q", "--bare"); writeFileSync(join(work, "logo.svg"), LOGOS[1].svg);
 const show = (name, branch = "moodmark") => git("show", `${branch}:${name}`), state = () => JSON.parse(show("state.json"));
 
