@@ -8,7 +8,7 @@
 npm install moodmark
 ```
 
-About 7 KB zipped. No dependencies. Works with React or plain JavaScript.
+About 10 KB zipped. No dependencies. Works with React or plain JavaScript.
 
 ## React
 
@@ -41,8 +41,10 @@ logo.set("done");
 | `idle` | Floats gently | Nothing is happening |
 | `listening` | Swells and ripples with the voice | The microphone is on |
 | `thinking` | Twists slowly from side to side | A model is working out an answer |
+| `talking` | Stretches with its own voice | Your assistant is speaking |
 | `working` | Spins (wide logos swing) | Loading, uploading, running a tool |
-| `done` | Hops, becomes a tick, turns back | It worked |
+| `worried` | Shivers and shrinks | It needs an answer, or time is running out |
+| `done` | Hops, becomes a tick in the logo's main color, turns back | It worked |
 | `error` | Shakes its head and slumps | It failed |
 
 Any state can interrupt any other. Motion carries over, so nothing jumps.
@@ -55,7 +57,9 @@ The React component takes these as props. In plain JavaScript they are the third
 | --- | --- | --- |
 | `state` | `"idle"` | State to start in |
 | `label` | `"Logo"` | Your product's name, for screen readers |
-| `level` | simulated | Voice level from 0 to 1. A function read every frame; React also takes a number |
+| `level` | simulated | From 0 to 1: how loud the voice is, or how worried it is. A function read every frame; React also takes a number |
+| `finish` | `"plastic"` | `"plastic"`, `"ceramic"`, `"metal"`, `"chrome"` or `"glass"` |
+| `light` | `[-0.55, 1]` | Where the light stands, from `[-1, -1]` (bottom left) to `[1, 1]` (top right) |
 | `shadow` | on from 96px tall | Shadow under the logo |
 | `follow` | on from 96px tall | Turn toward the pointer |
 
@@ -64,17 +68,33 @@ React only: `svg`, `size` (default `44`), `onError`, `className` and `style`.
 `moodmark()` returns:
 
 - `set(state)` changes the state. `done` and `error` replay when set again.
+- `finish(name)` and `light(x, y)` change the finish and move the light.
+- `play(move, seconds)` plays a move of your own. `move` gets the seconds since it began and returns any of `yaw`, `pitch`, `roll`, `twist`, `y`, `sx`, `sy`, `melt`, `check`, `ripple` and `fade`.
 - `reveal()` turns the logo once and settles into idle.
 - `ready` is a promise. It resolves when the logo is loaded and rejects if the SVG can't be read.
 - `destroy()` stops drawing and frees memory.
 
+## More than a logo
+
+Any drawing works. Run `npm run build && npm run site` and open `site/uses.html` to try these:
+
+- **A face for a voice agent.** Give it your agent's state and loudness.
+- **A character for your stream.** `site/stream.html` talks when you talk, on a see-through page for an OBS browser source. OBS blocks the microphone in browser sources unless you start it with `--use-fake-ui-for-media-stream`.
+- **A buddy for coding agents.** `node examples/agent-buddy.mjs` shows what every Claude Code session is doing, and prints the hooks to add.
+- **Streaks that worry** as the day runs out, and **icons that react** with moves of their own.
+
 ## Ready-made components
 
-Eight components for React 19 are in [`components`](components). Copy a file and `styles.css` into your app and change what you like.
+To see them inside six example products, run `npm run build && npm run site` and open `site/showcase.html`. `site/jobs.html` has nine smaller ones.
+
+`site/maker.html` turns any SVG logo into a looping GIF for a README, a slide or a chat emoji.
+
+Nine components for React 19 are in [`components`](components). Copy a file and `styles.css` into your app and change what you like.
 
 | Component | What it does |
 | --- | --- |
 | [`AssistantMessage`](components/assistant-message.tsx) | An AI reply whose logo thinks, works and finishes with it |
+| [`ChatLogo`](components/chat-logo.tsx) | A logo that follows an AI SDK chat by itself |
 | [`PromptBar`](components/prompt-bar.tsx) | A chat box whose logo reacts to every key |
 | [`AgentRun`](components/agent-run.tsx) | A list of steps, with one logo that walks down it |
 | [`VoiceButton`](components/voice-button.tsx) | Tap to talk. The logo swells with your real voice |
@@ -90,6 +110,68 @@ Eight components for React 19 are in [`components`](components). Copy a file and
 ```
 
 They follow your page's `color-scheme` for light and dark. Colors are variables at the top of `styles.css`.
+
+## In an AI chat
+
+Works with [`useChat`](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot) from the AI SDK. The logo thinks, spins while a tool runs, asks when it needs an answer, talks at the speed the words arrive, and ticks at the end. If the reply is stopped, there is no tick.
+
+```tsx
+const { messages, status, regenerate } = useChat();
+const last = messages.at(-1);
+const reply = useChatReply(status, last?.role === "assistant" ? last : undefined, { searchFlights: "Searching flights" });
+
+<AssistantMessage logo="/logo.svg" label="Pollen" {...reply} onRetry={() => regenerate()}>
+  {last?.role === "assistant" && last.parts.map((part, i) => part.type === "text" && <p key={i}>{part.text}</p>)}
+</AssistantMessage>
+```
+
+Keep one `AssistantMessage` mounted from the question to the end of the answer, so the logo moves through it without starting over. Older replies without `status` show the still logo.
+
+`ChatLogo` is only the logo, for a chat with its own design: `<ChatLogo logo="/logo.svg" label="Pollen" status={status} message={reply} />`.
+
+Both are in [`components/chat-logo.tsx`](components/chat-logo.tsx). To try them, run `npm run build && npm run site` and open `site/chat.html`.
+
+## Build status in your README
+
+Your logo becomes a tick when the build passes, slumps when it fails and spins while it runs. Add this as `.github/workflows/moodmark.yml`, with the name of your own workflow in place of `CI`:
+
+```yaml
+name: moodmark
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [in_progress, completed]
+permissions:
+  contents: write
+concurrency: moodmark
+jobs:
+  logo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: abhinavkale-dev/moodmark@v1
+        with:
+          logo: logo.svg
+```
+
+Then put the picture in your README:
+
+```html
+<img src="https://raw.githubusercontent.com/YOU/REPO/moodmark/logo.webp" width="120" alt="Build status">
+```
+
+- The pictures live on a branch called `moodmark`, always as a single commit. Your other branches aren't touched.
+- They are drawn once and again when the logo changes. After that, each build only swaps a file.
+- Only runs on your default branch count. Pull requests and forks are ignored, and a cancelled run goes back to the last result.
+- GitHub keeps a picture for up to 5 minutes, so a change can take that long to show.
+- The repository has to be public, or the picture won't load.
+- Options: `finish`, `color`, `size`, `branch` and `state`. See [`action.yml`](action.yml).
+
+## Which SVGs work
+
+Any SVG that draws something: gradients, outlines, text, see-through parts, app-icon tiles. It doesn't need a size, and small mistakes in the code are forgiven. Drop shadows and animations inside the file are ignored, because the logo gets its own.
+
+Convert text to outlines before you export, or it uses whatever font the visitor has. Fonts and pictures linked from other sites don't load.
 
 ## Browser tab icon
 
