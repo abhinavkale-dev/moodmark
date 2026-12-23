@@ -1,6 +1,7 @@
 "use client";
 import { createElement, useEffect, useRef, type CSSProperties, type ReactElement } from "react";
 import { moodmark, type Moodmark as Handle, type Options, type State } from "./index.js";
+import { tabIcon, type TabIcon } from "./tab.js";
 
 export type { State };
 
@@ -34,4 +35,17 @@ export function Moodmark({ svg, state = "idle", size = 44, label = "Logo", level
   useEffect(() => { if (shown.current !== state) { shown.current = state; handle.current?.set(state); } }, [state]);
 
   return createElement("canvas", { ref: canvas, role: "img", "aria-label": state === "idle" ? label : `${label}, ${state}`, className, style: { width: size, height: size, flex: "none", ...style } });
+}
+
+/** Shows your app's state in the browser tab. Use it once per page. */
+export function useTabIcon(svg: string, state: State): void {
+  const icon = useRef<TabIcon>(null), latest = useRef(state);
+  useEffect(() => {
+    const tab = tabIcon(svg, { state: latest.current });
+    let active = true;
+    icon.current = tab;
+    tab.ready.catch((error: Error) => { if (active) console.error(error); });
+    return () => { active = false; icon.current = null; tab.destroy(); };
+  }, [svg]);
+  useEffect(() => { if (latest.current !== state) { latest.current = state; icon.current?.set(state); } }, [state]);
 }

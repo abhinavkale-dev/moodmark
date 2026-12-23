@@ -9,6 +9,7 @@ type Uniforms = Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>;
 
 // One WebGL context draws every logo on the page; browsers only allow a handful.
 let canvas: HTMLCanvasElement | undefined, gl: WebGL2RenderingContext | null = null, uniforms: Uniforms;
+const restored = new Set<() => void>();
 let textures = new WeakMap<Shape, [WebGLTexture, WebGLTexture]>();
 
 function setup(g: WebGL2RenderingContext) {
@@ -31,13 +32,14 @@ function setup(g: WebGL2RenderingContext) {
 
 /** False when this browser has no WebGL 2. */
 export function supported(onRestore: () => void): boolean {
+  restored.add(onRestore);
   if (canvas) return !!gl;
   canvas = document.createElement("canvas");
   gl = canvas.getContext("webgl2", { antialias: false });
   if (!gl) return false;
   setup(gl);
   canvas.addEventListener("webglcontextlost", (event) => event.preventDefault());
-  canvas.addEventListener("webglcontextrestored", () => { setup(gl!); onRestore(); });
+  canvas.addEventListener("webglcontextrestored", () => { setup(gl!); restored.forEach((redraw) => redraw()); });
   return true;
 }
 
@@ -58,9 +60,10 @@ export function release(shape: Shape) {
   textures.delete(shape);
 }
 
-export function render(target: HTMLCanvasElement, shape: Shape, { pose: p, turn, clock, shadow, samples }: Frame) {
+/** False when nothing could be drawn. */
+export function render(target: HTMLCanvasElement, shape: Shape, { pose: p, turn, clock, shadow, samples }: Frame): boolean {
   const w = target.width, h = target.height, g = gl!, c = canvas!;
-  if (!w || !h || g.isContextLost()) return;
+  if (!w || !h || g.isContextLost()) return false;
   if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
   let pair = textures.get(shape);
   if (!pair) textures.set(shape, (pair = [upload(g, 0, g.R16F, g.RED, g.FLOAT, shape.distance), upload(g, 1, g.RGB8, g.RGB, g.UNSIGNED_BYTE, shape.color)]));
@@ -82,4 +85,5 @@ export function render(target: HTMLCanvasElement, shape: Shape, { pose: p, turn,
   const flat = target.getContext("2d")!;
   flat.clearRect(0, 0, w, h);
   flat.drawImage(c, 0, c.height - h, w, h, 0, 0, w, h);
+  return true;
 }

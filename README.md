@@ -91,6 +91,31 @@ Eight components for React 19 are in [`components`](components). Copy a file and
 
 They follow your page's `color-scheme` for light and dark. Colors are variables at the top of `styles.css`.
 
+## Browser tab icon
+
+Shows the state in the browser tab, so people can work elsewhere and see when something finishes.
+
+```tsx
+import { useTabIcon } from "moodmark/react";
+
+useTabIcon("/logo.svg", failed ? "error" : busy ? "working" : finished ? "done" : "idle");
+```
+
+```js
+import { tabIcon } from "moodmark/tab";
+
+const tab = tabIcon("/logo.svg");
+tab.set("working");
+```
+
+- **Idle** gives the page its own icon back. A page without one shows the logo.
+- **Done and error** stay until the person has looked at the tab, even if your app has already gone back to `idle`.
+- **Background tabs** move about once a second, because browsers slow timers there. After a few minutes some slow them further. A new state still shows straight away.
+- **One per page.** `destroy()` gives the page its own icon back for good.
+- **Content security policy:** allow `data:` in `img-src`.
+- **No WebGL 2:** the page keeps its own icon.
+- **Browsers:** tested in desktop Chrome. Safari has [reports](https://bugs.webkit.org/show_bug.cgi?id=236616) of ignoring icons like these, so keep status text on the page too.
+
 ## A real microphone
 
 ```js

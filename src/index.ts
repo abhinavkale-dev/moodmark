@@ -1,6 +1,7 @@
 import { POSES, REST, STATES, STIFFNESS, STILL, speech, type Pose, type State } from "./motion.js";
-import { release, render, supported } from "./renderer.js";
-import { readShape, type Shape } from "./shape.js";
+import { render, supported } from "./renderer.js";
+import type { Shape } from "./shape.js";
+import { borrow } from "./shapes.js";
 
 export { STATES, type State };
 
@@ -47,7 +48,7 @@ interface Mark {
 }
 
 const TAU = Math.PI * 2, KEYS = Object.keys(REST) as (keyof Pose)[], LARGE = 96;
-const marks = new Map<Element, Mark>(), shapes = new Map<string, { shape: Promise<Shape>; users: number }>();
+const marks = new Map<Element, Mark>();
 let observer: IntersectionObserver | undefined, calm: MediaQueryList | undefined, frame = 0, last = 0, late = 0, saving = 0;
 
 const large = (mark: Mark) => mark.canvas.clientHeight >= LARGE;
@@ -112,20 +113,13 @@ function drawFlat(canvas: HTMLCanvasElement, image: HTMLImageElement) {
   canvas.getContext("2d")!.drawImage(image, (w - image.width * scale) / 2, (h - image.height * scale) / 2, image.width * scale, image.height * scale);
 }
 
-async function markup(svg: string): Promise<string> {
-  if (svg.trimStart().startsWith("<")) return svg;
-  const response = await fetch(svg);
-  if (!response.ok) throw new Error(`moodmark: couldn't load ${svg} (${response.status}).`);
-  return response.text();
-}
-
 /**
  * Brings a logo to life on a canvas. Size the canvas with CSS.
  * `svg` is SVG markup or the URL of an SVG file. `currentColor` in it takes the canvas's CSS color.
  */
 export function moodmark(canvas: HTMLCanvasElement, svg: string, options: Options = {}): Moodmark {
   if (marks.has(canvas)) throw new Error("moodmark: this canvas already has a logo. Call destroy() first.");
-  const label = options.label ?? "Logo", color = getComputedStyle(canvas).color, key = color + svg;
+  const label = options.label ?? "Logo";
   const mark: Mark = { canvas, options, state: "idle", pose: { ...REST }, speed: Object.fromEntries(KEYS.map((k) => [k, 0])) as Pose, clock: 0, since: 0, turn: 0, spin: 0, gaze: [0, 0], visible: true, asleep: false };
 
   const set = (state: State) => {
@@ -149,11 +143,8 @@ export function moodmark(canvas: HTMLCanvasElement, svg: string, options: Option
   canvas.setAttribute("role", "img");
   set(options.state ?? "idle");
 
-  let entry = shapes.get(key);
-  if (!entry) shapes.set(key, (entry = { shape: markup(svg).then((text) => readShape(text, color)), users: 0 }));
-  entry.users++;
-  const { shape } = entry;
-  const ready = shape.then((loaded) => {
+  const logo = borrow(svg, getComputedStyle(canvas).color);
+  const ready = logo.shape.then((loaded) => {
     if (marks.get(canvas) !== mark) return;
     if (!supported(wake)) return drawFlat(canvas, loaded.image);
     mark.shape = loaded;
@@ -170,7 +161,7 @@ export function moodmark(canvas: HTMLCanvasElement, svg: string, options: Option
       marks.delete(canvas);
       observer!.unobserve(canvas);
       if (!marks.size) removeEventListener("pointermove", look);
-      if (!--entry.users) { shapes.delete(key); shape.then(release, () => {}); }
+      logo.free();
     },
   };
 }

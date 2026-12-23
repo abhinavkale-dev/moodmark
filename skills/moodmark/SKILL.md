@@ -23,6 +23,10 @@ Without React: `const logo = moodmark(canvas, "/logo.svg", { label })`, then `lo
 
 For React 19, check `node_modules/moodmark/components` before writing your own: `assistant-message`, `prompt-bar`, `agent-run`, `voice-button`, `upload-box`, `action-button`, `status-toast`, `splash-screen`. Copy the file and `styles.css` into the app, then match the colors at the top of `styles.css` to the app's own.
 
+## Browser tab icon
+
+When work takes long enough for people to switch tabs, also call `useTabIcon("/logo.svg", mood)` once near the top of the app (plain JavaScript: `tabIcon` from `moodmark/tab`). `done` and `error` stay until the tab is seen, so going back to `idle` early is safe. The site needs `data:` in its `img-src` policy if it has one.
+
 ## Rules
 
 - `thinking` is for waiting on a model. `working` is for loading, uploads and tool calls.

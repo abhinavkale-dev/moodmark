@@ -73,6 +73,11 @@ const tests = {
     await page.locator("#toast").getByRole("button", { name: "Export report" }).click(); await toast.getByRole("button", { name: "Close" }).click(); await toast.waitFor({ state: "detached" }); await page.mouse.move(5, 5);
     await page.locator("#toast").getByRole("button", { name: "Export report" }).press("Enter"); await see(page, "toast", "Report ready"); await toast.waitFor({ state: "detached", timeout: 6000 }); await done();
   },
+  async "tab icon: working, then a tick, then the page's own icon"() {
+    const { page, done } = await open(), href = () => page.evaluate(() => document.querySelector("link[rel~=icon]").href); await page.locator("#tab").scrollIntoViewIfNeeded(); assert.match(await href(), /^data:image\/svg/);
+    await page.locator("#tab").getByRole("button", { name: "Start a job" }).click(); await see(page, "tab", "Now switch to another tab"); assert.match(await href(), /^data:image\/png/); assert.equal(await page.locator("#tab .tab img").getAttribute("src").then((s) => s.slice(0, 14)), "data:image/png");
+    await see(page, "tab", "Done. The tick waits until you’re back"); await page.waitForFunction(() => document.querySelector("link[rel~=icon]").href.startsWith("data:image/svg"), null, { timeout: 5000 }); await done();
+  },
   async "splash: lands exactly on the header logo, even when restarted"() {
     const { page, done } = await open(); await page.locator("#splash").scrollIntoViewIfNeeded(); await page.locator("#splash .mm-splash").waitFor({ state: "detached", timeout: 9000 });
     await page.locator("#splash").getByRole("button", { name: "Load again" }).click(); await page.waitForFunction(() => document.querySelector("#splash .mm-splash")?.dataset.ready === "true");

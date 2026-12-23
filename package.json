@@ -23,12 +23,16 @@
     "./react": {
       "types": "./dist/react.d.ts",
       "import": "./dist/react.js"
+    },
+    "./tab": {
+      "types": "./dist/tab.d.ts",
+      "import": "./dist/tab.js"
     }
   },
   "scripts": {
     "build": "tsup && tsc --declaration --emitDeclarationOnly --noEmit false --rootDir src --outDir dist",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.components.json",
-    "test": "node test/moodmark.mjs && npm run site && node test/components.mjs",
+    "test": "node test/moodmark.mjs && node test/tab.mjs && npm run site && node test/components.mjs",
     "site": "node demo/build.mjs"
   },
   "peerDependencies": {
@@ -58,6 +62,7 @@
     "chat",
     "animation",
     "react",
-    "webgl"
+    "webgl",
+    "favicon"
   ]
 }

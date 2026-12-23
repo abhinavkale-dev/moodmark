@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { Moodmark } from "moodmark/react";
+import { Moodmark, useTabIcon, type State } from "moodmark/react";
 import { ActionButton } from "../components/action-button";
 import { AgentRun, type AgentStep } from "../components/agent-run";
 import { AssistantMessage, type ReplyStatus } from "../components/assistant-message";
@@ -129,6 +129,32 @@ function Splash({ svg, name }: Brand) {
   );
 }
 
+const TAB_CODE = `import { useTabIcon } from "moodmark/react";
+
+// Call it once, near the top of your app.
+useTabIcon("/logo.svg", failed ? "error" : busy ? "working" : finished ? "done" : "idle");
+`;
+
+function Tab({ svg, name }: Brand) {
+  const [state, setState] = useState<State>("idle"), [icon, setIcon] = useState<string>(), run = useRef(0);
+  useTabIcon(svg, state);
+  useEffect(() => {
+    const read = () => setIcon(document.querySelector<HTMLLinkElement>("link[rel~=icon]")?.href), watch = new MutationObserver(read);
+    read();
+    watch.observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ["href", "rel"] });
+    return () => watch.disconnect();
+  }, []);
+  const start = async (works: boolean) => { const me = ++run.current; setState("working"); await wait(6000); if (run.current === me) setState(works ? "done" : "error"); };
+  const text = { working: "Now switch to another tab", done: "Done. The tick waits until you’re back", error: "Failed. The cross stays until you retry" }[state as string] ?? "Start a job, then watch this page’s tab";
+  return (
+    <div className="tab-demo">
+      <div className="tab" aria-hidden><img src={icon} alt="" width={16} height={16} /><span>{name}</span></div>
+      <p role="status">{text}</p>
+      <div className="mm-row"><button type="button" className="mm-button" onClick={() => start(true)}>Start a job</button><button type="button" className="mm-button" onClick={() => start(false)}>Start, but fail</button></div>
+    </div>
+  );
+}
+
 function Page() {
   const [brand, setBrand] = useState<Brand>(LOGOS[0]), [own, setOwn] = useState<Brand>(), [error, setError] = useState(""), [dark, setDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches), file = useRef<HTMLInputElement>(null);
   useEffect(() => { document.documentElement.style.colorScheme = dark ? "dark" : "light"; }, [dark]);
@@ -143,7 +169,7 @@ function Page() {
   return (
     <main>
       <div className="intro">
-        <div><a href="./index.html">moodmark</a><h1>Ready-made components</h1><p>Eight React 19 components that use your logo to show what’s happening. Copy one, change it, keep it.</p></div>
+        <div><a href="./index.html">moodmark</a><h1>Ready-made components</h1><p>Eight React 19 components and a browser tab icon that use your logo to show what’s happening. Copy one, change it, keep it.</p></div>
         <Copy text={styles}>Copy styles.css</Copy>
       </div>
       <div className="picker" role="toolbar" aria-label="Logo and theme">
@@ -161,6 +187,7 @@ function Page() {
         <Piece area="button" name="Action button" about="Give it a promise. It shows progress and the result, and never changes width." code={{ "Copy code": actionCode }}><Buttons {...brand} /></Piece>
         <Piece area="toast" name="Status toast" about="One message that follows a job from start to finish." code={{ "Copy code": toastCode }}><Toast {...brand} /></Piece>
         <Piece area="splash" name="Splash screen" about="The loading logo flies into your header the moment the app is ready." code={{ "Copy code": splashCode }}><Splash {...brand} /></Piece>
+        <Piece area="tab" name="Browser tab icon" about="Your logo works in the tab, and the tick waits until someone looks." code={{ "Copy code": TAB_CODE }}><Tab {...brand} /></Piece>
       </div>
     </main>
   );
