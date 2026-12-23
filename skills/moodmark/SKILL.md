@@ -1,0 +1,34 @@
+---
+name: moodmark
+description: Add a living logo that shows app state (idle, listening, thinking, working, done, error) with the moodmark package. Use when building an AI chat, agent UI, voice UI, loading screen or upload button that should show progress with the product's own logo instead of a spinner.
+---
+
+# moodmark
+
+1. Find the product's logo as an SVG. Prefer the compact symbol over the wordmark. If there is only a wordmark or a PNG, tell the user before going on.
+2. Run `npm install moodmark`.
+3. Render one logo per activity, and drive it from state the app already has:
+
+```tsx
+import { Moodmark } from "moodmark/react";
+
+const mood = error ? "error" : isRecording ? "listening" : isRunningTool ? "working" : isWaitingForModel ? "thinking" : justFinished ? "done" : "idle";
+
+<Moodmark svg="/logo.svg" state={mood} label="Product name" size={44} />
+```
+
+Without React: `const logo = moodmark(canvas, "/logo.svg", { label })`, then `logo.set(state)`. Set the canvas size in CSS. Call `logo.destroy()` when removing it.
+
+## Ready-made components
+
+For React 19, check `node_modules/moodmark/components` before writing your own: `assistant-message`, `prompt-bar`, `agent-run`, `voice-button`, `upload-box`, `action-button`, `status-toast`, `splash-screen`. Copy the file and `styles.css` into the app, then match the colors at the top of `styles.css` to the app's own.
+
+## Rules
+
+- `thinking` is for waiting on a model. `working` is for loading, uploads and tool calls.
+- Set `done` once, when the work finishes. The logo returns to rest by itself.
+- Set `error` only for real failures, and clear it when the user retries.
+- Keep visible status text ("Uploading") beside the logo. State changes are not announced to screen readers.
+- For voice, pass `level`, a function that returns 0 to 1. Without it, listening is simulated.
+- In a chat, animate only the newest message's logo. Use the plain SVG for older ones.
+- Do not wrap it in another animation, and do not put it in every row of a list.

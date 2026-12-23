@@ -1,0 +1,40 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=icon href="data:,"><title>moodmark: your logo, alive</title><meta name=description content="Turns any SVG logo into a solid object that shows what your app is doing.">
+<style>
+@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900}
+:root{--ink:oklch(.21 .008 270);--soft:oklch(.5 .01 270);--bg:oklch(.955 .003 270);--card:oklch(.995 .001 270);--line:oklch(.21 .008 270/.09);--ring:0 0 0 1px var(--line),0 1px 2px oklch(.2 .01 270/.05),0 12px 32px -16px oklch(.2 .01 270/.18)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Inter,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1120px;margin:0 auto;padding:56px 24px 96px}h1{font-size:clamp(40px,6vw,64px);font-weight:600;letter-spacing:-.035em;line-height:1.02;margin:0}.lede{color:var(--soft);font-size:18px;margin:16px 0 0;max-width:44ch;text-wrap:pretty}
+h2{font-size:28px;font-weight:600;letter-spacing:-.02em;line-height:1.15;margin:0 0 8px}h2+p{margin:0 0 24px;color:var(--soft);max-width:56ch}section{margin-top:88px}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;transition:transform .15s ease,background-color .15s ease}button:active{transform:scale(.96)}:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.install{display:inline-flex;gap:16px;align-items:center;height:44px;margin-top:24px;padding:0 18px;border-radius:999px;background:var(--card);box-shadow:var(--ring)}.install span{color:var(--soft);font-size:14px;min-width:46px}code,pre{font:14px/1.6 ui-monospace,monospace}pre{margin:0;padding:24px;border-radius:24px;background:var(--card);box-shadow:var(--ring);overflow-x:auto}.code{display:grid;grid-template-columns:1fr 1fr;gap:16px}.code>*{min-width:0}.more{margin:24px 0 0}.more a{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:500;text-underline-offset:4px;text-decoration-thickness:1px}
+.stage{display:grid;grid-template-columns:repeat(3,1fr);margin:8px -16px 0}.stage button{padding:0;border-radius:24px;display:block;text-align:center;font-size:14px}.stage canvas{width:100%;aspect-ratio:1;display:block}.stage small{display:block;color:var(--soft);font-size:14px}.stage button[aria-pressed=true] b{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}b{font-weight:600}
+.states{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin-top:32px}.states button{height:44px;padding:0 18px;border-radius:999px;font-weight:500;font-size:15px;color:var(--soft)}@media(hover:hover){.states button:hover{color:var(--ink)}}.states button[aria-pressed=true]{background:var(--ink);color:#fff}
+#mystates{margin-top:0}#mystates button{padding:0 13px}.own{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center}.own canvas{width:100%;aspect-ratio:1;display:block}textarea{width:100%;height:180px;resize:vertical;border:0;border-radius:16px;box-shadow:var(--ring);background:var(--card);padding:16px;font:14px/1.5 ui-monospace,monospace;display:block}.row{display:flex;gap:8px;margin-top:12px;align-items:center}.main{background:var(--ink);color:#fff;border-radius:999px;height:44px;padding:0 20px;font-weight:500}.alt{height:44px;padding:0 16px;border-radius:999px;font-weight:500;box-shadow:0 0 0 1px var(--line)}#err{color:oklch(.52 .19 27);min-height:24px;margin:10px 0 0;font-size:15px}
+.uses{display:grid;grid-template-columns:1.35fr 1fr;grid-template-rows:auto auto;gap:16px}.card{background:var(--card);border-radius:24px;box-shadow:var(--ring);padding:24px;min-width:0}.chat{grid-row:span 2;display:flex;flex-direction:column;min-height:420px}.log{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:16px;padding-bottom:20px}.me{align-self:flex-end;background:var(--bg);padding:10px 16px;border-radius:18px;max-width:80%}.it{display:flex;gap:10px;align-items:flex-start}.it canvas{width:44px;height:44px;flex:none;margin:-9px 0 0 -6px}.it p{margin:0;min-height:48px;text-wrap:pretty}.wait{color:var(--soft)}
+.ask{display:flex;gap:8px;box-shadow:0 0 0 1px var(--line);border-radius:999px;padding:6px 6px 6px 18px;align-items:center;justify-content:space-between;color:var(--soft)}
+.job{display:flex;align-items:center;justify-content:space-between;gap:12px}.job button{display:flex;align-items:center;gap:6px;height:52px;border-radius:999px;box-shadow:0 0 0 1px var(--line);padding:0 20px 0 10px;font-weight:500;white-space:nowrap}.job canvas{width:40px;height:40px}.load{display:grid;place-items:center;text-align:center;min-height:240px}.load canvas{width:150px;height:150px}.load span{color:var(--soft);font-size:15px;font-variant-numeric:tabular-nums}
+@media(max-width:720px){main{padding:32px 16px 64px}.stage{margin:8px -8px 0}.own,.uses,.code{grid-template-columns:1fr}.stage small{display:none}.states button{padding:0 14px}section{margin-top:64px}}
+</style>
+<main>
+<h1>Your logo, alive.</h1><p class=lede>moodmark turns any SVG logo into a solid object that shows what your app is doing.</p><button class=install id=install aria-label="Copy install command"><code>npm install moodmark</code><span id=copied>Copy</span></button>
+<div class=stage id=stage></div><div class=states id=states role=group aria-label="Choose a state"></div>
+<section class=own><div><h2>Try your own logo</h2><p>Paste the SVG code or open a file. It stays in your browser.</p><textarea id=code spellcheck=false aria-label="SVG code" placeholder="<svg viewBox=&quot;0 0 24 24&quot;>...</svg>"></textarea><div class=row><button class=main id=go>Bring it to life</button><button class=alt id=open>Open file</button><input id=file type=file accept=".svg,image/svg+xml" hidden></div><p id=err role=alert></p></div><div><canvas id=mine></canvas><div class=states id=mystates role=group aria-label="Choose a state for your logo"></div></div></section>
+<section><h2>Where it goes</h2><p>The same logo at three sizes, each following a sample task. Pick another logo above and all three change.</p>
+<div class=uses><div class="card chat"><div class=log><div class=me>What changed in the last release?</div><div class=it><canvas id=c1></canvas><p id=say class=wait></p></div></div><div class=ask><span>Sample question</span><button class=main id=ask>Ask again</button></div></div>
+<div class="card job"><span id=jobnote>Publish the site</span><button id=job><canvas id=c2></canvas><span id=joblabel>Publish</span></button></div>
+<div class="card load"><div><canvas id=c3></canvas><br><span id=pct>Loading 0%</span></div></div></div></section>
+<section><h2>Add it to your app</h2><p>Set the state when your app's state changes. Any state can interrupt any other.</p><div class=code><pre>import { Moodmark } from "moodmark/react";
+
+&lt;Moodmark
+  svg="/logo.svg"
+  state={busy ? "thinking" : "idle"}
+  label="Pollen"
+/&gt;</pre><pre>import { moodmark } from "moodmark";
+
+const logo = moodmark(canvas, "/logo.svg");
+
+logo.set("working");
+await upload(file);
+logo.set("done");</pre></div><p class=more><a href="./components.html">See eight ready-made components</a></p></section>
+</main>
+<script type=module src="./main.js"></script></html>

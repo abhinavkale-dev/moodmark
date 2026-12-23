@@ -1,0 +1,37 @@
+"use client";
+import { createElement, useEffect, useRef, type CSSProperties, type ReactElement } from "react";
+import { moodmark, type Moodmark as Handle, type Options, type State } from "./index.js";
+
+export type { State };
+
+export interface MoodmarkProps extends Omit<Options, "level"> {
+  /** SVG markup, or the URL of an SVG file. */
+  svg: string;
+  /** Width and height in pixels. Default 44. */
+  size?: number;
+  /** Voice level from 0 to 1, as a number or a function read every frame. */
+  level?: number | (() => number | undefined);
+  /** Called when the SVG can't be read. Default: logs the error. */
+  onError?: (error: Error) => void;
+  className?: string;
+  style?: CSSProperties;
+}
+
+/** A logo that shows what your app is doing. */
+export function Moodmark({ svg, state = "idle", size = 44, label = "Logo", level, shadow, follow, onError, className, style }: MoodmarkProps): ReactElement {
+  const canvas = useRef<HTMLCanvasElement>(null), handle = useRef<Handle>(null), latest = useRef({ state, level, onError });
+  useEffect(() => { latest.current = { state, level, onError }; });
+
+  useEffect(() => {
+    const mark = moodmark(canvas.current!, svg, { state: latest.current.state, label, shadow, follow, level: () => { const v = latest.current.level; return typeof v === "function" ? v() : v; } });
+    let active = true;
+    handle.current = mark;
+    mark.ready.catch((error: Error) => { if (active) (latest.current.onError ?? console.error)(error); });
+    return () => { active = false; handle.current = null; mark.destroy(); };
+  }, [svg, label, shadow, follow]);
+
+  const shown = useRef(state);
+  useEffect(() => { if (shown.current !== state) { shown.current = state; handle.current?.set(state); } }, [state]);
+
+  return createElement("canvas", { ref: canvas, role: "img", "aria-label": state === "idle" ? label : `${label}, ${state}`, className, style: { width: size, height: size, flex: "none", ...style } });
+}

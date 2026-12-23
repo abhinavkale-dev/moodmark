@@ -1,0 +1,21 @@
+// Packs each demo page into one file in site/. Run `npm run build` first.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+const root = fileURLToPath(new URL("..", import.meta.url)), at = (path) => resolve(root, path);
+const raw = { name: "raw", setup(b) { b.onResolve({ filter: /\?raw$/ }, (a) => ({ path: resolve(dirname(a.importer), a.path.slice(0, -4)), namespace: "raw" })); b.onLoad({ filter: /.*/, namespace: "raw" }, (a) => ({ contents: readFileSync(a.path, "utf8"), loader: "text" })); } };
+const font = readFileSync(at("demo/inter.woff2"), "base64");
+mkdirSync(at("site"), { recursive: true });
+
+for (const [page, entry] of [["index.html", "main.js"], ["components.html", "components.tsx"]]) {
+  const { outputFiles } = await build({ entryPoints: [at(`demo/${entry}`)], outdir: at("site"), bundle: true, minify: true, format: "esm", target: "es2022", jsx: "automatic", write: false, plugins: [raw], define: { "process.env.NODE_ENV": '"production"' }, alias: { moodmark: at("dist/index.js"), "moodmark/react": at("dist/react.js") } });
+  const js = outputFiles.find((f) => f.path.endsWith(".js")).text, css = outputFiles.find((f) => f.path.endsWith(".css"))?.text ?? "";
+  const html = readFileSync(at(`demo/${page}`), "utf8")
+    .replace("<style>", () => `<style>${css}`)
+    .replace("url(inter.woff2)", () => `url(data:font/woff2;base64,${font})`)
+    .replace('<script type=module src="./main.js"></script>', () => `<script type=module>${js.replaceAll("</script", "<\\/script")}</script>`);
+  writeFileSync(at(`site/${page}`), html);
+  console.log(`site/${page} ${Math.round(html.length / 1024)} KB`);
+}
