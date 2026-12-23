@@ -1,3 +1,5 @@
+<a href="https://github.com/abhinavkale-dev/moodmark/actions/workflows/ci.yml"><img src="https://raw.githubusercontent.com/abhinavkale-dev/moodmark/moodmark/logo.webp" width="120" alt="Build status"></a>
+
 # moodmark
 
 **Your logo, alive.** Turns any SVG logo into a solid object that shows what your app is doing.
