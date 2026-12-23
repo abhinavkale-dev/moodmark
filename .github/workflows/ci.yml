@@ -19,6 +19,5 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm run site
-      - run: node test/action.mjs
       # The other tests need a graphics card, so they run with npm test on your own computer.
-      - run: node test/showcase.mjs
+      - run: node test/action.mjs
