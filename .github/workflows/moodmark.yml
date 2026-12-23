@@ -1,0 +1,16 @@
+name: moodmark
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [in_progress, completed]
+permissions:
+  contents: write
+concurrency: moodmark
+jobs:
+  logo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./
+        with:
+          logo: .github/logo.svg
