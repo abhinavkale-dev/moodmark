@@ -32,7 +32,7 @@
   "scripts": {
     "build": "tsup && tsc --declaration --emitDeclarationOnly --noEmit false --rootDir src --outDir dist",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.components.json",
-    "test": "node test/moodmark.mjs && node test/tab.mjs && npm run site && node test/components.mjs",
+    "test": "node test/moodmark.mjs && node test/tab.mjs && npm run site && node test/components.mjs && node test/showcase.mjs && node test/maker.mjs && node test/landing.mjs && node test/uses.mjs",
     "site": "node demo/build.mjs"
   },
   "peerDependencies": {
@@ -45,12 +45,13 @@
   },
   "devDependencies": {
     "@types/react": "^19.3.4",
+    "esbuild": "^0.28.2",
+    "gifenc": "^1.0.3",
     "playwright-core": "^1.66.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tsup": "^9.0.0",
-    "typescript": "^7.1.2",
-    "esbuild": "^0.28.2"
+    "typescript": "^7.1.2"
   },
   "keywords": [
     "logo",

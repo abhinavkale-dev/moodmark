@@ -1,0 +1,10 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=icon href="data:,"><title>Your stream character</title>
+<style>
+@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900}
+/* No background: OBS shows your game behind it. */
+*{box-sizing:border-box}:root{color-scheme:light}body{margin:0;height:100dvh;display:grid;grid-template-rows:1fr auto;color:#3b0f22;font:500 17px/1.5 Inter,sans-serif;-webkit-font-smoothing:antialiased}body:not([data-obs]){background:#ffd9e4}#me{width:100%;height:100%;min-height:0;display:block}[data-obs] #bar{display:none}[data-over]{outline:4px dashed;outline-offset:-12px}
+#bar{padding:12px 20px max(20px,env(safe-area-inset-bottom));display:grid;gap:12px;justify-items:center;text-align:center}#bar div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}p{margin:0;min-height:1.5em}button{font:inherit;color:inherit;height:48px;padding:0 20px;border:2px solid;border-radius:24px;background:none;cursor:pointer}button:first-child{background:#3b0f22;color:#ffd9e4;border-color:#3b0f22}#finishes button{height:44px;padding:0 12px;border-color:transparent;background:none;color:inherit}#finishes [aria-pressed=true]{border-color:currentColor}[hidden]{display:none}:focus-visible{outline:3px solid;outline-offset:3px}a{color:inherit;text-underline-offset:4px}
+</style>
+<canvas id=me></canvas>
+<div id=bar><p id=say role=status>Your voice stays on this computer. Keys 1, 2 and 3 make it happy, worried or sad.</p><div><button type=button id=start>Use your mic</button><button type=button id=give>Use your drawing</button><button type=button id=copy>Copy link for OBS</button></div><div id=finishes role=group aria-label=Finish></div><a href="./uses.html">Back to moodmark</a></div>
+<script type=module src="./main.js"></script></html>

@@ -1,0 +1,29 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=icon href="data:,"><title>Make your logo move</title><meta name=description content="Drop in an SVG logo and download it as a looping GIF. Free, and your logo never leaves your browser.">
+<style>
+@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900}
+:root{color-scheme:light;--ink:#16181d;--soft:#5b606b;--line:#16181d24}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#fff;color:var(--ink);font:400 17px/1.5 Inter,sans-serif;-webkit-font-smoothing:antialiased;font-synthesis:none}h1,h2,p{margin:0}button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 480px;min-height:100svh}
+#stage{position:sticky;top:0;height:100svh;display:grid;place-items:center;overflow:hidden}#stage[data-clear]{background:repeating-conic-gradient(#fff 0 25%,#eceef1 0 50%) 0 0/28px 28px}#stage[data-clear][data-dark]{background:repeating-conic-gradient(#16181d 0 25%,#22252c 0 50%) 0 0/28px 28px}#stage[data-over]{box-shadow:inset 0 0 0 8px var(--ink)}
+#view{width:min(74%,72svh);aspect-ratio:1}
+.panel{padding:16px 40px 28px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-content:start}nav{display:flex;gap:22px;font-size:16px;font-weight:500}nav a{color:inherit;padding:8px 0;text-underline-offset:4px;text-decoration-thickness:1px}
+h1{font-size:41px;line-height:1;font-weight:650;letter-spacing:-.045em;margin:0 0 10px;white-space:nowrap}.lede{color:var(--soft);max-width:38ch;text-wrap:pretty}h2{font-size:17px;font-weight:600;margin-bottom:8px}
+#open{width:100%;min-height:60px;border:2px dashed var(--line);border-radius:16px;background:none;font-weight:600}#samples{display:flex;margin:8px 0 0 -8px}#samples button{flex:1;min-width:0;height:52px;border:0;background:none;border-radius:12px;padding:0;display:grid;place-items:center}#samples svg{width:34px;height:34px}#samples [aria-pressed=true]{background:#eceef1}#samples button[aria-label=ghostlight] svg{filter:drop-shadow(0 0 1px #16181d) drop-shadow(0 0 .5px #16181d)}
+.set{display:flex;flex-wrap:wrap;gap:8px}.set button{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#eceef1;font-weight:500;transition:background-color .15s ease,color .15s ease}.set [aria-pressed=true]{background:var(--ink);color:#fff}#moves{display:grid;grid-template-columns:repeat(4,1fr)}#moves button{padding:0}
+#colors{display:flex;gap:8px}#colors>*{width:44px;height:44px;border-radius:50%;border:0;padding:0;box-shadow:inset 0 0 0 1px var(--line);position:relative}#colors>:first-child{background:repeating-conic-gradient(#fff 0 25%,#cfd3da 0 50%) 0 0/14px 14px}#colors [aria-pressed=true],#own[data-on]{box-shadow:inset 0 0 0 1px var(--line),0 0 0 3px #fff,0 0 0 6px var(--ink)}#own{background:conic-gradient(#f66,#fc5,#6d8,#5cf,#c7f,#f66);cursor:pointer}#own input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}#own:focus-within{outline:3px solid var(--ink);outline-offset:3px}
+#edge-row{display:flex;align-items:center;gap:12px;margin-top:14px}
+#make{width:100%;min-height:60px;border:0;border-radius:16px;background:var(--ink);color:#fff;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;transition:transform .15s ease-out}#make:active{transform:scale(.98)}#make:disabled{cursor:default;opacity:.75}#say{margin-top:10px;color:var(--soft)}#say[data-bad]{color:#b3261e}
+#made{display:grid;grid-template-columns:96px 1fr;gap:18px;align-items:center}#result{width:96px;height:96px;display:block}#copy{min-height:44px;padding:0 18px;border:2px solid var(--ink);border-radius:12px;background:none;font-weight:600;margin-top:8px}#snippet{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(max-width:900px){main{display:block}#stage{height:46svh;z-index:1}#view{width:min(74%,42svh)}.panel{padding:18px 20px 40px;gap:22px}h1{font-size:clamp(30px,9.2vw,44px)}#colors{gap:6px}#colors>*{width:38px;height:38px}}
+</style>
+<main><div id=stage><canvas id=view role=img aria-label="Preview of your moving logo"></canvas></div>
+<div class=panel><nav><a href="./index.html">moodmark</a><a href="./showcase.html">Examples</a><a href="./jobs.html">Nine small jobs</a></nav>
+<header><h1>Make your logo move</h1><p class=lede>Drop in an SVG and download a GIF that loops perfectly. Your logo never leaves your browser.</p></header>
+<section aria-label=Logo><button type=button id=open>Drop, paste or choose an SVG</button><div id=samples role=group aria-label="Sample logos"></div></section>
+<section><h2>Move</h2><div id=moves class=set role=group aria-label=Move></div></section>
+<section><h2>Background</h2><div id=colors role=group aria-label=Background><label id=own><input type=color id=own-color value="#ff6a3d" aria-label="Pick your own background"></label></div><div id=edge-row><span>Going on a page that’s</span><div id=edges class=set role=group aria-label="Page colour"></div></div></section>
+<section><h2>Size</h2><div id=sizes class=set role=group aria-label=Size></div></section>
+<section><button type=button id=make disabled>Download GIF</button><p id=say role=status></p></section>
+<section id=made hidden><img id=result alt="Your finished GIF"><div><p>Put it in your GitHub README. The line links back to moodmark.</p><button type=button id=copy>Copy README line</button><code id=snippet></code></div></section>
+</div></main>
+<script type=module src="./main.js"></script></html>
