@@ -1,13 +1,14 @@
 {
   "name": "moodmark",
   "version": "0.1.0",
-  "private": true,
   "description": "Your logo, alive. Turns any SVG logo into a solid object that shows what your app is doing.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/abhinavkale-dev/moodmark.git"
   },
+  "homepage": "https://github.com/abhinavkale-dev/moodmark#readme",
+  "bugs": "https://github.com/abhinavkale-dev/moodmark/issues",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -18,15 +19,15 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "default": "./dist/index.js"
     },
     "./react": {
       "types": "./dist/react.d.ts",
-      "import": "./dist/react.js"
+      "default": "./dist/react.js"
     },
     "./tab": {
       "types": "./dist/tab.d.ts",
-      "import": "./dist/tab.js"
+      "default": "./dist/tab.js"
     }
   },
   "scripts": {
@@ -34,7 +35,8 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.components.json",
     "test": "node test/moodmark.mjs && node test/tab.mjs && npm run site && node test/components.mjs && node test/showcase.mjs && node test/maker.mjs && node test/landing.mjs && node test/uses.mjs && node test/action.mjs && node test/chat.mjs",
     "site": "node demo/build.mjs",
-    "action": "esbuild action/render.ts --bundle --minify --format=esm --target=es2022 --outfile=action/page.js"
+    "action": "esbuild action/render.ts --bundle --minify --format=esm --target=es2022 --outfile=action/page.js",
+    "prepublishOnly": "npm run build && npm run typecheck"
   },
   "peerDependencies": {
     "react": ">=18"
