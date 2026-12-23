@@ -1,0 +1,30 @@
+name: moodmark
+description: Your logo in the README becomes a tick when the build passes and slumps when it fails.
+branding:
+  icon: check-circle
+  color: purple
+inputs:
+  logo:
+    description: Path to your SVG logo
+    required: true
+  state:
+    description: passing, failing or running. By default it follows the workflow in workflow_run
+    default: auto
+  finish:
+    description: plastic, ceramic, metal, chrome or glass
+    default: plastic
+  color:
+    description: Color for the parts of the logo that use currentColor
+    default: "#7d8590"
+  size:
+    description: Width and height in pixels. Show it at half this size to keep it sharp
+    default: "240"
+  branch:
+    description: Branch the pictures are saved to. It holds nothing else
+    default: moodmark
+  token:
+    description: Token that can write to this repository
+    default: ${{ github.token }}
+runs:
+  using: node24
+  main: action/run.mjs

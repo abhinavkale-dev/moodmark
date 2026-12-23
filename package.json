@@ -32,8 +32,9 @@
   "scripts": {
     "build": "tsup && tsc --declaration --emitDeclarationOnly --noEmit false --rootDir src --outDir dist",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.components.json",
-    "test": "node test/moodmark.mjs && node test/tab.mjs && npm run site && node test/components.mjs && node test/showcase.mjs && node test/maker.mjs && node test/landing.mjs && node test/uses.mjs",
-    "site": "node demo/build.mjs"
+    "test": "node test/moodmark.mjs && node test/tab.mjs && npm run site && node test/components.mjs && node test/showcase.mjs && node test/maker.mjs && node test/landing.mjs && node test/uses.mjs && node test/action.mjs",
+    "site": "node demo/build.mjs",
+    "action": "esbuild action/render.ts --bundle --minify --format=esm --target=es2022 --outfile=action/page.js"
   },
   "peerDependencies": {
     "react": ">=18"
