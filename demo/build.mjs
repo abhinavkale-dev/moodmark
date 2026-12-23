@@ -10,7 +10,7 @@ const raw = { name: "raw", setup(b) { b.onResolve({ filter: /\?raw$/ }, (a) => (
 const font = readFileSync(at("demo/inter.woff2"), "base64");
 mkdirSync(at("site"), { recursive: true });
 
-for (const [page, entry] of [["index.html", "main.ts"], ["components.html", "components.tsx"], ["showcase.html", "showcase.tsx"], ["maker.html", "maker.ts"], ["jobs.html", "jobs.tsx"], ["uses.html", "uses.tsx"], ["stream.html", "stream.ts"], ["buddy.html", "buddy.ts"]]) {
+for (const [page, entry] of [["index.html", "main.ts"], ["components.html", "components.tsx"], ["showcase.html", "showcase.tsx"], ["maker.html", "maker.ts"], ["jobs.html", "jobs.tsx"], ["uses.html", "uses.tsx"], ["stream.html", "stream.ts"], ["buddy.html", "buddy.ts"], ["chat.html", "chat.tsx"]]) {
   const { outputFiles } = await build({ entryPoints: [at(`demo/${entry}`)], outdir: at("site"), bundle: true, minify: true, format: "esm", target: "es2022", jsx: "automatic", write: false, plugins: [raw], define: { "process.env.NODE_ENV": '"production"' }, alias: { moodmark: at("dist/index.js"), "moodmark/react": at("dist/react.js"), "moodmark/tab": at("dist/tab.js") }, logLevel: "error" });
   const js = outputFiles.find((f) => f.path.endsWith(".js")).text, css = outputFiles.find((f) => f.path.endsWith(".css"))?.text ?? "";
   const html = readFileSync(at(`demo/${page}`), "utf8")

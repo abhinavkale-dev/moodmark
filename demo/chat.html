@@ -1,0 +1,16 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=icon href="data:,"><title>Your logo in an AI chat</title>
+<style>
+@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900}
+*{box-sizing:border-box}:root{color-scheme:light dark}body{margin:0;background:light-dark(#fff,#17181b);color:light-dark(#17181b,#f1f1f3);font:400 16px/1.5 Inter,sans-serif;-webkit-font-smoothing:antialiased}
+#root{display:grid;grid-template-rows:auto 1fr auto;height:100dvh;max-width:680px;margin:auto;padding:0 20px max(16px,env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}.top a{color:inherit;font-weight:600;text-decoration:none;padding:10px 0}
+.picks{display:flex;gap:4px}.picks button{width:44px;height:44px;padding:9px;border:0;border-radius:14px;background:none;cursor:pointer;transition:background-color .15s ease}.picks button[aria-pressed=true]{background:light-dark(#ececef,#2b2d32)}.picks img{display:block;width:26px;height:26px;object-fit:contain}
+.log{overflow-y:auto;scrollbar-width:thin;padding:8px 0 24px;margin:0 -8px;padding-inline:8px}.turn{display:grid;gap:22px;margin-bottom:30px}.ask{justify-self:end;max-width:85%;margin:0;padding:9px 16px;border-radius:20px;background:light-dark(#ececef,#2b2d32)}
+.hello{display:grid;justify-items:center;align-content:center;height:100%;text-align:center}.hello h1{margin:0;font-size:28px;font-weight:600;letter-spacing:-.02em}
+.tries{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 12px}.tries button{min-height:40px;padding:0 16px;border:1px solid light-dark(#dcdce0,#3a3c43);border-radius:999px;background:none;color:inherit;font:500 15px Inter,sans-serif;cursor:pointer;transition:background-color .15s ease,transform .15s ease-out}.tries button:active{transform:scale(.97)}@media(hover:hover){.tries button:hover{background:light-dark(#f4f4f6,#222428)}}.words{white-space:pre-wrap}.words+.words{margin-top:12px!important}
+.permit{display:grid;gap:12px;margin-top:12px;padding:16px;border-radius:20px;background:light-dark(#f4f4f6,#222428)}.permit strong{font-weight:600}.permit span{color:light-dark(#5d5f68,#a3a5ae);font-variant-numeric:tabular-nums}.permit .mm-row{justify-content:start}
+.words~.mm-note{margin-top:12px}.fine{margin:10px 0 0;text-align:center;font-size:13px;color:light-dark(#63656e,#9b9da6)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<div id=root></div>
+<script type=module src="./main.js"></script></html>
