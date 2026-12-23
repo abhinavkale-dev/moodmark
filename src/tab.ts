@@ -1,5 +1,5 @@
 import { REST, STATES, type Pose, type State } from "./motion.js";
-import { render, supported } from "./renderer.js";
+import { capture, render, supported } from "./renderer.js";
 import type { Shape } from "./shape.js";
 import { borrow } from "./shapes.js";
 
@@ -23,6 +23,8 @@ const FRAMES: Record<State, (wide: boolean) => Partial<Pose>[]> = {
   idle: () => [{}],
   listening: () => wave(6, (s) => ({ sx: 0.98 + 0.08 * s, sy: 0.98 + 0.08 * s })),
   thinking: () => wave(12, (s) => ({ twist: 1.1 * s, yaw: 0.6 * s })),
+  talking: () => wave(6, (s) => ({ sy: 1 + 0.14 * s, sx: 0.98 - 0.05 * s })),
+  worried: () => wave(6, (s) => ({ roll: 0.16 * s, sy: 0.9 })),
   working: (wide) => (wide ? wave(12, (s) => ({ yaw: 0.9 * s })) : Array.from({ length: 12 }, (_, i) => ({ yaw: ((i + 0.5) / 12) * TAU, pitch: 0.1 }))),
   done: () => [0.35, 0.7, 1].map((check) => ({ check, yaw: -0.18 })),
   error: () => [0.4, -0.35, 0.2, 0].map((roll) => ({ roll, fade: 0.5 })),
@@ -58,29 +60,32 @@ export function tabIcon(svg: string, { state: first = "idle" }: { state?: State 
   const park = () => { for (const own of document.querySelectorAll<HTMLLinkElement>("link[rel~=icon]")) if (own !== link) { own.dataset.moodmark = own.rel; own.rel = PARKED; } };
   const restore = () => { link.remove(); for (const own of document.querySelectorAll<HTMLLinkElement>(`link[rel=${PARKED}]`)) { own.rel = own.dataset.moodmark!; delete own.dataset.moodmark; } };
 
-  const show = (pose: Partial<Pose>) => {
-    const key = `${state}${index}`;
-    let image = images.get(key);
-    if (!image) {
-      if (!render(large, shape!, { pose: { ...REST, ...pose }, turn: 0, clock: 0, shadow: false, samples: 4 })) return;
-      const g = small.getContext("2d")!, edge = (SIZE - ROOM) / 2;
-      g.clearRect(0, 0, SIZE, SIZE);
-      g.drawImage(large, edge, edge);
-      if (state === "error") cross(g);
-      images.set(key, (image = small.toDataURL()));
-    }
+  let wanted = "";
+  const put = (image: string) => {
     park();
     link.href = image;
     if (!link.isConnected) document.head.append(link);
+  };
+  const show = async (pose: Partial<Pose>) => {
+    const key = (wanted = `${state}${index}`), failed = state === "error", image = images.get(key);
+    if (image) return put(image);
+    if (!render(large, shape!, { pose: { ...REST, ...pose }, turn: 0, clock: 0, shadow: false, samples: [4, 4] })) return;
+    const pixels = await capture(ROOM, ROOM);
+    if (!pixels || !shape) return;
+    const g = small.getContext("2d", { willReadFrequently: true })!, edge = (SIZE - ROOM) / 2;
+    g.putImageData(pixels, edge, edge);
+    if (failed) cross(g);
+    images.set(key, small.toDataURL());
+    if (wanted === key) put(images.get(key)!);
   };
 
   const draw = () => {
     clearTimeout(step);
     if (!shape) return;
-    if (state === "idle" && [...document.querySelectorAll(`link[rel~=icon], link[rel=${PARKED}]`)].some((own) => own !== link)) return restore();
+    if (state === "idle" && [...document.querySelectorAll(`link[rel~=icon], link[rel=${PARKED}]`)].some((own) => own !== link)) { wanted = ""; return restore(); }
     const frames = FRAMES[state](shape.wide), last = frames.length - 1, once = ONCE.includes(state), hidden = document.hidden;
     if (once && (hidden || calm.matches)) index = last;
-    show(frames[index]);
+    void show(frames[index]);
     if (!last || calm.matches || (once && index === last)) return;
     // Browsers run timers in background tabs once a second at most, so take bigger steps there. Two never lands near edge-on twice running.
     step = setTimeout(() => { index = once ? index + 1 : (index + (document.hidden ? 2 : 1)) % frames.length; draw(); }, hidden ? 1000 : 90);

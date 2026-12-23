@@ -4,7 +4,7 @@ import { readShape, type Shape } from "./shape.js";
 const shapes = new Map<string, { shape: Promise<Shape>; users: number }>();
 
 async function markup(svg: string): Promise<string> {
-  if (svg.trimStart().startsWith("<")) return svg;
+  if (svg.trimStart().startsWith("<") || /<([\w-]+:)?svg[\s>]/i.test(svg)) return svg;
   const response = await fetch(svg);
   if (!response.ok) throw new Error(`moodmark: couldn't load ${svg} (${response.status}).`);
   return response.text();

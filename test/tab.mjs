@@ -53,7 +53,7 @@ const tests = {
   async "background: keeps moving, and the tick waits until the tab is seen"() {
     const p = await open("/own", START), other = await open("/"); assert.equal(await p.run("return document.hidden"), true, "tab is not really hidden");
     await p.run("tab.set('working')"); const seen = new Set(); for (let i = 0; i < 40; i++) { seen.add(await p.icon()); await wait(100); } assert.ok(seen.size >= 3 && seen.size <= 7, `${seen.size} frames in 4 s`);
-    await p.run("tab.set('done'); window.tick = document.querySelector('link[rel=icon]').href; tab.set('idle')"); await wait(3500); assert.equal(await p.icon(), await p.run("return tick"));
+    await p.run("tab.set('done'); await new Promise((done) => setTimeout(done, 1500)); window.tick = document.querySelector('link[rel=icon]').href; tab.set('idle')"); await wait(3500); assert.equal(await p.icon(), await p.run("return tick"));
     await p.show(); assert.equal(await p.run("return document.hidden"), false); await wait(1200); assert.equal(await p.icon(), await p.run("return tick")); await until(async () => (await p.icon()).endsWith("/own.svg"), "own icon after seen"); await other.done(); await p.done();
   },
   async "error stays until the app moves on"() {

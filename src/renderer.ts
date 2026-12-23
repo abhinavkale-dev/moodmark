@@ -2,9 +2,13 @@ import { FRAGMENT, VERTEX } from "./shader.js";
 import { N, type Shape } from "./shape.js";
 import { clamp, type Pose } from "./motion.js";
 
-export interface Frame { pose: Pose; turn: number; clock: number; shadow: boolean; samples: number }
+export const FINISHES = ["plastic", "ceramic", "metal", "chrome", "glass"] as const;
+export type Finish = (typeof FINISHES)[number];
+export const LIGHT: readonly [number, number] = [-0.55, 1];
 
-const UNIFORMS = ["F", "C", "R", "rot", "body", "morph", "fx", "T", "depth", "S", "form"] as const;
+export interface Frame { pose: Pose; turn: number; clock: number; shadow: boolean; /** Rays across a pixel, then across a pixel on the outline. */ samples: readonly [number, number]; finish?: Finish; light?: readonly [number, number]; /** How much the camera sees. Default: fits the logo, or the logo and its shadow. */ view?: number }
+
+const UNIFORMS = ["F", "C", "R", "rot", "body", "morph", "fx", "T", "depth", "S", "form", "ink", "sun"] as const;
 type Uniforms = Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>;
 
 // One WebGL context draws every logo on the page; browsers only allow a handful.
@@ -61,7 +65,7 @@ export function release(shape: Shape) {
 }
 
 /** False when nothing could be drawn. */
-export function render(target: HTMLCanvasElement, shape: Shape, { pose: p, turn, clock, shadow, samples }: Frame): boolean {
+export function render(target: HTMLCanvasElement, shape: Shape, { pose: p, turn, clock, shadow, samples, finish = "plastic", light = LIGHT, view = shadow ? 2.42 : shape.wide ? 1.9 : 1.62 }: Frame): boolean {
   const w = target.width, h = target.height, g = gl!, c = canvas!;
   if (!w || !h || g.isContextLost()) return false;
   if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
@@ -76,14 +80,45 @@ export function render(target: HTMLCanvasElement, shape: Shape, { pose: p, turn,
   g.uniform4f(uniforms.rot, p.yaw + turn, p.pitch, p.roll, p.twist);
   g.uniform4f(uniforms.body, 0, p.y, p.sx, p.sy);
   g.uniform4f(uniforms.morph, clamp(p.melt), clamp(p.check), p.ripple, clamp(p.fade));
-  g.uniform4f(uniforms.fx, clock * 11, shadow ? 1 : 0, shadow ? 2.42 : shape.wide ? 1.9 : 1.62, 0);
+  g.uniform4f(uniforms.fx, clock * 11, shadow ? 1 : 0, view, FINISHES.indexOf(finish));
+  g.uniform2f(uniforms.sun, ...(light as [number, number]));
   g.uniform1f(uniforms.T, clock);
   g.uniform1f(uniforms.depth, shape.depth);
   g.uniform4f(uniforms.form, ...shape.form);
-  g.uniform1f(uniforms.S, samples);
+  g.uniform3f(uniforms.ink, ...shape.ink);
+  g.uniform2f(uniforms.S, ...(samples as [number, number]));
   g.drawArrays(g.TRIANGLES, 0, 3);
   const flat = target.getContext("2d")!;
   flat.clearRect(0, 0, w, h);
   flat.drawImage(c, 0, c.height - h, w, h, 0, 0, w, h);
   return true;
+}
+
+/** Reads what `render` just drew without making the page wait for the graphics chip. Call it right after `render`. */
+export async function capture(w: number, h: number): Promise<ImageData | undefined> {
+  const g = gl!, buffer = g.createBuffer(), bytes = new Uint8Array(w * h * 4), image = new ImageData(w, h);
+  g.bindBuffer(g.PIXEL_PACK_BUFFER, buffer);
+  g.bufferData(g.PIXEL_PACK_BUFFER, bytes.length, g.STREAM_READ);
+  g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, 0);
+  g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
+  const fence = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  g.flush();
+  if (!fence) return;
+  let status: number;
+  while ((status = g.clientWaitSync(fence, 0, 0)) === g.TIMEOUT_EXPIRED) await new Promise((done) => setTimeout(done, 8));
+  g.deleteSync(fence);
+  if (status !== g.WAIT_FAILED && !g.isContextLost()) {
+    g.bindBuffer(g.PIXEL_PACK_BUFFER, buffer);
+    g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, bytes);
+    g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
+  }
+  g.deleteBuffer(buffer);
+  if (!bytes.some(Boolean)) return;
+  // WebGL's rows start at the bottom and its colors are already multiplied by alpha.
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const from = ((h - 1 - y) * w + x) * 4, to = (y * w + x) * 4, a = bytes[from + 3]!;
+    for (let c = 0; c < 3; c++) image.data[to + c] = a ? (bytes[from + c]! * 255) / a : 0;
+    image.data[to + 3] = a;
+  }
+  return image;
 }
