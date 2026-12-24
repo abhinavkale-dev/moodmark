@@ -21,7 +21,7 @@ Without React: `const logo = moodmark(canvas, "/logo.svg", { label })`, then `lo
 
 ## Ready-made components
 
-For React 19, check `node_modules/moodmark/components` before writing your own: `assistant-message`, `chat-logo` (follows AI SDK `useChat`, imports `assistant-message`), `prompt-bar`, `agent-run`, `voice-button`, `upload-box`, `action-button`, `status-toast`, `splash-screen`. Copy the file and `styles.css` into the app, then match the colors at the top of `styles.css` to the app's own.
+For React 19, check `node_modules/moodmark/components` before writing your own: `assistant-message`, `chat-logo` (follows AI SDK `useChat`, imports `assistant-message`), `prompt-bar`, `agent-run`, `voice-button`, `upload-box`, `action-button`, `status-toast`, `splash-screen`, `system-map` (parts of a system, or a status page), `logo-game` (a 404 page game). Copy the file and `styles.css` into the app, then match the colors at the top of `styles.css` to the app's own.
 
 ## Browser tab icon
 

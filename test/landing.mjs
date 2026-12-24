@@ -45,7 +45,7 @@ const tests = {
   },
   async "use cases: every tile plays when pressed, and its caption opens the full example"() {
     const { page, done } = await open({ reducedMotion: "reduce" });
-    assert.equal(await page.locator(".tile").count(), 13); assert.equal(await page.locator(".icons button").count(), 5);
+    assert.equal(await page.locator(".tile").count(), 15); assert.equal(await page.locator(".icons button").count(), 5); assert.deepEqual(await page.locator(".tile").evaluateAll((all) => all.filter((tile) => { const { left, right } = tile.getBoundingClientRect(); return [...tile.querySelectorAll("canvas")].some((c) => { const r = c.getBoundingClientRect(); return r.right - r.width / 5 > right || r.left + r.width / 5 < left; }); }).map((tile) => tile.id)), []);
     for (const [name, says] of [["A face for your voice agent", "I’m listening"], ["What your coding agents are doing", "Needs you"], ["A streak that worries", "29 days, 2 hours left"], ["Log in", "Wrong password"], ["Tell you the site is down", "The shop is down"]]) { await page.getByRole("button", { name: `Play: ${name}` }).click(); await page.locator(".tile").getByText(says, { exact: true }).waitFor({ timeout: 6000 }); }
     assert.ok(await page.locator("header nav").evaluate((nav) => nav.lastElementChild.getBoundingClientRect().right <= document.querySelector("#hero").getBoundingClientRect().right + 1));
     await page.setInputFiles("#file", { name: "ring.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><circle cx="12" cy="12" r="9"/></svg>') });

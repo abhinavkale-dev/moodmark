@@ -13,7 +13,7 @@ copyFileSync(at("demo/share.png"), at("site/share.png"));
 // What X, Slack and others show when a page is shared. They need the picture's full address.
 const share = (_, title, description) => `<title>${title}</title><meta name=description content="${description}"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:image" content="https://moodmark-alpha.vercel.app/share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Four logos as solid objects: listening, thinking, talking and done"><meta name="twitter:card" content="summary_large_image">`;
 
-for (const [page, entry] of [["index.html", "main.ts"], ["components.html", "components.tsx"], ["showcase.html", "showcase.tsx"], ["maker.html", "maker.ts"], ["jobs.html", "jobs.tsx"], ["uses.html", "uses.tsx"], ["stream.html", "stream.ts"], ["buddy.html", "buddy.ts"], ["chat.html", "chat.tsx"]]) {
+for (const [page, entry] of [["index.html", "main.ts"], ["components.html", "components.tsx"], ["showcase.html", "showcase.tsx"], ["maker.html", "maker.ts"], ["jobs.html", "jobs.tsx"], ["uses.html", "uses.tsx"], ["stream.html", "stream.ts"], ["buddy.html", "buddy.ts"], ["chat.html", "chat.tsx"], ["explain.html", "explain.tsx"], ["game.html", "game.tsx"]]) {
   const { outputFiles } = await build({ entryPoints: [at(`demo/${entry}`)], outdir: at("site"), bundle: true, minify: true, format: "esm", target: "es2022", jsx: "automatic", write: false, plugins: [raw], define: { "process.env.NODE_ENV": '"production"' }, alias: { moodmark: at("dist/index.js"), "moodmark/react": at("dist/react.js"), "moodmark/tab": at("dist/tab.js") }, logLevel: "error" });
   const js = outputFiles.find((f) => f.path.endsWith(".js")).text, css = outputFiles.find((f) => f.path.endsWith(".css"))?.text ?? "";
   const html = readFileSync(at(`demo/${page}`), "utf8")
@@ -23,5 +23,7 @@ for (const [page, entry] of [["index.html", "main.ts"], ["components.html", "com
     .replace("url(inter.woff2)", () => `url(data:font/woff2;base64,${font})`)
     .replace('<script type=module src="./main.js"></script>', () => `<script type=module>${js.replaceAll("</script", "<\\/script")}</script>`);
   writeFileSync(at(`site/${page}`), html);
+  // Vercel shows 404.html for any missing address, however deep, so its links start at the root.
+  if (page === "game.html") writeFileSync(at("site/404.html"), html.replaceAll('href="./', 'href="/'));
   console.log(`site/${page} ${Math.round(html.length / 1024)} KB`);
 }

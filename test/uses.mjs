@@ -52,8 +52,31 @@ const tests = {
     await page.setInputFiles("#file", { name: "ring.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#e11" stroke-width="4"><circle cx="12" cy="12" r="9"/></svg>') });
     await page.locator('#voice canvas[aria-label^="ring"]').waitFor(); await page.locator('#stream canvas[aria-label^="ring"]').waitFor(); await press("Back to ours"); await page.locator('#voice canvas[aria-label^="Pip"]').waitFor(); await done();
   },
+  async "explainer: a page arrives, and each broken part fails in its own way"() {
+    const { page, press, done } = await open(at("site/explain.html").href), part = (id, state) => page.locator(`[data-part=${id}][data-state=${state}]`).waitFor({ timeout: 12000 });
+    await press("Open a page"); await part("server", "thinking"); await part("database", "working"); await part("browser", "done");
+    await press("Break the database"); await press("Open a page"); await page.getByText("Error 500", { exact: true }).waitFor({ timeout: 12000 }); await part("server", "worried"); await press("Fix the database");
+    await page.locator("input[type=range]").fill("950"); await part("server", "error"); await press("Open a page"); await page.getByText("There are too many visitors, so the server fell over.").waitFor({ timeout: 12000 });
+    await page.locator("input[type=range]").fill("700"); await part("server", "worried"); await done();
+  },
+  async "game: ends when it hits something, can be survived, and runs with your logo"() {
+    const { page, press, done } = await open(at("site/game.html").href);
+    await press("Play"); await page.locator('.mm-game-runner canvas[aria-label="Miso, error"]').waitFor({ timeout: 9000 }); await page.getByText("That’s your best yet").waitFor();
+    await page.setInputFiles("#file", { name: "ring.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#e11" stroke-width="4"><circle cx="12" cy="12" r="9"/></svg>') });
+    await page.locator('.mm-game-runner canvas[aria-label="ring"]').waitFor(); await press("Play");
+    // Jumps when something is just ahead, for ten seconds.
+    const alive = await page.evaluate(() => new Promise((end) => {
+      const game = document.querySelector(".mm-game"), me = document.querySelector(".mm-game-runner"), from = performance.now();
+      const watch = setInterval(() => {
+        if (game.dataset.phase !== "running" || performance.now() - from > 10000) { clearInterval(watch); end(game.dataset.phase === "running"); return; }
+        const { right } = me.getBoundingClientRect();
+        if ([...document.querySelectorAll("[data-block]")].some((el) => Math.abs(el.getBoundingClientRect().left - right) < 24)) dispatchEvent(new KeyboardEvent("keydown", { code: "Space" }));
+      }, 8);
+    }));
+    assert.ok(alive); await done();
+  },
   async "phones: nothing scrolls sideways"() {
-    for (const name of ["uses", "stream", "index"]) { const { page, done } = await open(at(`site/${name}.html`).href, { viewport: { width: 375, height: 780 } }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375, name); await done(); }
+    for (const name of ["uses", "stream", "index", "explain", "game"]) { const { page, done } = await open(at(`site/${name}.html`).href, { viewport: { width: 375, height: 780 } }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375, name); await done(); }
   },
   async "agent buddy: follows each session, and only answers this computer"() {
     const server = spawn(process.execPath, [fileURLToPath(at("examples/agent-buddy.mjs")), "", "4799"]), url = "http://127.0.0.1:4799";

@@ -1,6 +1,6 @@
 import { moodmark, type Finish, type Moodmark, type State } from "moodmark";
 import { BRANDS } from "./brands";
-import { FERN, ICONS, MISO, PIP } from "./characters";
+import { BROWSER, DATABASE, FERN, ICONS, MISO, PIP, SERVER } from "./characters";
 import { REACT, perform } from "./icons";
 import type { Own } from "./own";
 
@@ -16,6 +16,8 @@ export const MAIN: Tile[] = [
   { id: "stream", title: "A character for your stream", page: "uses", bg: "#8fd3ff", ink: "#0b3b5c", logos: [MISO], finish: "ceramic", level: speech, steps: [one("talking", "", 3000), one("done", "", 2600), one("idle", "", 0)] },
   { id: "buddy", title: "What your coding agents are doing", page: "uses", bg: "#e4f3d8", ink: "#143d27", logos: [FERN, FERN, FERN], steps: [[["thinking", "working", "idle"], ["Thinking", "Editing", "Resting"], 1800], [["working", "working", "thinking"], ["Editing", "Editing", "Thinking"], 1600], [["worried", "done", "working"], ["Needs you", "Finished", "Editing"], 3000], [["done", "idle", "idle"], ["Finished", "Resting", "Resting"], 0]] },
   { id: "streak", title: "A streak that worries", page: "uses", bg: "#232a5c", ink: "#fff", logos: [{ name: "Streak", svg: ICONS.flame }], fixed: true, level: () => 0.8, steps: [one("idle", "29 days, 20 hours left", 1200), one("worried", "29 days, 2 hours left", 2600), one("done", "30 days", 2600), one("idle", "30 days", 0)] },
+  { id: "explain", title: "A system that explains itself", page: "explain", bg: "#dfe5f0", ink: "#17181c", logos: [BROWSER, SERVER, DATABASE], fixed: true, steps: [[["working", "idle", "idle"], ["Asking", "Ready", "Ready"], 1500], [["thinking", "thinking", "idle"], ["Waiting", "Reading", "Ready"], 1500], [["thinking", "worried", "error"], ["Waiting", "Uh oh", "Down"], 2400], [["error", "worried", "error"], ["Error 500", "Uh oh", "Down"], 2200], [["idle", "idle", "idle"], ["Ready", "Ready", "Ready"], 0]] },
+  { id: "game", title: "A game for your 404 page", page: "game", bg: "#ffd9e4", ink: "#3b0f22", logos: [BRANDS.tape], steps: [one("working", "Running", 1500), one("error", "312 m", 2200), one("done", "Your best yet", 2600), one("idle", "This page ran away", 0)] },
 ];
 export const JOBS: Tile[] = [
   { id: "login", title: "Log in", page: "jobs", bg: "#cfe3ff", ink: "#0c1f5c", logos: [BRANDS.books], steps: [one("working", "Checking", 1000), one("error", "Wrong password", 2000), one("working", "Checking", 1000), one("done", "Welcome back", 2600), one("idle", "Enter your password", 0)] },

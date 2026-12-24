@@ -1,5 +1,5 @@
 /* Shared by every moodmark component. Change the tokens to match your app, and set --mm-behind to the colour an agent run sits on. */
-:where(.mm-reply, .mm-prompt, .mm-run, .mm-action, .mm-upload, .mm-voice, .mm-splash, .mm-toast) {
+:where(.mm-reply, .mm-prompt, .mm-run, .mm-action, .mm-upload, .mm-voice, .mm-splash, .mm-toast, .mm-map, .mm-game) {
   --mm-ink: light-dark(oklch(0.21 0.008 270), oklch(0.95 0.004 270));
   --mm-soft: light-dark(oklch(0.5 0.01 270), oklch(0.71 0.01 270));
   --mm-surface: light-dark(oklch(0.995 0.001 270), oklch(0.25 0.008 270));
@@ -94,6 +94,46 @@
 .mm-close { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--mm-soft) !important; cursor: pointer; }
 .mm-close svg { width: 16px !important; height: 16px !important; }
 
+.mm-map { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; text-align: center; }
+.mm-map > li { position: relative; display: grid; justify-items: center; align-content: start; }
+.mm-map canvas { max-width: 100%; }
+.mm-map strong { font-size: 19px; font-weight: 600; line-height: 1.3; }
+.mm-map span { min-height: 1.5em; color: var(--mm-soft); }
+.mm-wire { position: absolute; container-type: size; top: 114px; right: calc(50% + 96px); width: calc(100% - 192px); height: 4px; border-radius: 4px; background: var(--mm-line); }
+.mm-wire b { position: absolute; left: -9px; top: -7px; width: 18px; height: 18px; border-radius: 50%; background: var(--mm-ink); animation: mm-across 700ms var(--mm-move) both; }
+.mm-wire b[data-back] { animation-direction: reverse; animation-timing-function: cubic-bezier(1, 0, 0.68, 0.28); }
+.mm-wire b[data-failed] { background: oklch(0.6 0.22 27); }
+@keyframes mm-across { to { transform: translate(100cqw, 0); } }
+@media (max-width: 700px) {
+  .mm-map { grid-auto-flow: row; gap: 52px; }
+  .mm-map > li { grid-template-columns: 112px 1fr; column-gap: 16px; justify-items: start; text-align: left; }
+  .mm-map canvas { grid-row: span 2; width: 112px !important; height: 112px !important; }
+  .mm-map strong { align-self: end; }
+  .mm-wire { top: -48px; left: 54px; width: 4px; height: 44px; }
+  .mm-wire b { left: -7px; top: -9px; animation-name: mm-down; }
+  @keyframes mm-down { to { transform: translate(0, 100cqh); } }
+}
+
+.mm-game { --mm-floor: 64px; position: relative; height: 340px; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.mm-game canvas { display: block; width: 100%; height: 100%; }
+.mm-game:not([data-phase="running"]) .mm-game-score { visibility: hidden; }
+.mm-game-score { position: absolute; top: 16px; right: 20px; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mm-game-ground { position: absolute; left: 0; right: 0; bottom: 0; height: var(--mm-floor); overflow: hidden; border-top: 4px solid var(--mm-ink); }
+.mm-game-ground i { position: absolute; left: 0; top: 18px; width: calc(100% + 96px); height: 4px; background: repeating-linear-gradient(90deg, var(--mm-ink) 0 28px, transparent 28px 96px); opacity: 0.35; }
+.mm-game-runner { position: absolute; left: 9%; bottom: calc(var(--mm-floor) - 19px); width: 168px; height: 168px; }
+.mm-game-shade { position: absolute; left: calc(9% + 32px); bottom: calc(var(--mm-floor) - 9px); width: 104px; height: 14px; border-radius: 50%; background: var(--mm-ink); opacity: 0.22; }
+.mm-game [data-block] { position: absolute; left: 0; bottom: calc(var(--mm-floor) - 10px); width: 92px; height: 92px; transform: translateX(-999px); }
+.mm-game-menu { position: absolute; left: 0; right: 0; top: 40px; display: grid; justify-items: center; gap: 12px; padding: 0 20px; text-align: center; }
+.mm-game-menu p { margin: 0; font-size: 19px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.mm-game-menu .mm-button { min-height: 48px; padding: 0 24px; }
+@media (max-width: 600px) {
+  .mm-game { height: 300px; }
+  .mm-game-runner { left: 5%; width: 96px; height: 96px; bottom: calc(var(--mm-floor) - 11px); }
+  .mm-game-shade { left: calc(5% + 18px); width: 60px; height: 10px; }
+  .mm-game [data-block] { width: 58px; height: 58px; bottom: calc(var(--mm-floor) - 7px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .mm-wire b { display: none; }
   [class^="mm-"], [class^="mm-"] * { animation: none !important; transition-property: opacity, color, background-color !important; }
 }

@@ -86,6 +86,8 @@ Any drawing works. Run `npm run build && npm run site` and open `site/uses.html`
 - **A character for your stream.** `site/stream.html` talks when you talk, on a see-through page for an OBS browser source. OBS blocks the microphone in browser sources unless you start it with `--use-fake-ui-for-media-stream`.
 - **A buddy for coding agents.** `node examples/agent-buddy.mjs` shows what every Claude Code session is doing, and prints the hooks to add.
 - **Streaks that worry** as the day runs out, and **icons that react** with moves of their own.
+- **A system that explains itself.** In `site/explain.html` a browser, a server and a database act out what happens when you open a page, or when one of them breaks. Connect it to real checks and it is a status page.
+- **A game for your 404 page.** In `site/game.html` your logo runs and jumps over bugs.
 
 ## Ready-made components
 
@@ -93,7 +95,7 @@ To see them inside six example products, run `npm run build && npm run site` and
 
 `site/maker.html` turns any SVG logo into a looping GIF for a README, a slide or a chat emoji.
 
-Nine components for React 19 are in [`components`](components). Copy a file and `styles.css` into your app and change what you like.
+Eleven components for React 19 are in [`components`](components). Copy a file and `styles.css` into your app and change what you like.
 
 | Component | What it does |
 | --- | --- |
@@ -106,6 +108,8 @@ Nine components for React 19 are in [`components`](components). Copy a file and 
 | [`ActionButton`](components/action-button.tsx) | A button that follows a promise and shows the result |
 | [`StatusToast`](components/status-toast.tsx) | One message that follows a job from start to finish |
 | [`SplashScreen`](components/splash-screen.tsx) | A loading logo that flies into your header |
+| [`SystemMap`](components/system-map.tsx) | The parts of a system as characters, for explaining it or showing whether it is up |
+| [`LogoGame`](components/logo-game.tsx) | A small running game for a 404 or offline page, starring your logo |
 
 ```tsx
 <ActionButton logo="/logo.svg" label="Pollen" onAction={publish} working="Publishing" done="Published">
