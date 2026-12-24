@@ -4,6 +4,8 @@
 
 **Your logo, alive.** Turns any SVG logo into a solid object that shows what your app is doing.
 
+**[Try it with your logo](https://moodmark-alpha.vercel.app)**, or see it in [an AI chat](https://moodmark-alpha.vercel.app/chat.html) and [nine small jobs](https://moodmark-alpha.vercel.app/jobs.html).
+
 ![Three logos listening, thinking, working and finishing](demo/hero.gif)
 
 ```bash
