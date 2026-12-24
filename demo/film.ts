@@ -19,12 +19,16 @@ async function shoot(g: CanvasRenderingContext2D, scene: Scene, t: number) {
 export async function makeVideo(scene: Scene, { side, fps, stale, onProgress }: Job, clear = false): Promise<Blob | undefined> {
   const g = sheet(scene, side), { width, height } = g.canvas, codec = clear ? "vp9" : "avc", alpha = clear ? "keep" : "discard", bitrate = Math.round(width * height * fps * (clear ? 0.1 : 0.18));
   if (!(await canEncodeVideo(codec, { width, height, bitrate, alpha }))) throw new Error(clear ? "This browser can’t make see-through video. Use the GIF, or try Chrome." : "This browser can’t make MP4 video. Try the latest Chrome, Edge or Safari.");
-  const target = new BufferTarget(), output = new Output({ format: clear ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: "in-memory" }), target }), source = new CanvasSource(g.canvas, { codec, bitrate, alpha, keyFrameInterval: 2 });
+  return record(g.canvas, (i) => shoot(g, scene, i / fps), Math.round(scene.length * fps), { fps, stale, onProgress }, codec, bitrate);
+}
+
+/** Films a canvas: `draw` puts frame i on it, and nothing is captured until that is done. */
+export async function record(canvas: HTMLCanvasElement, draw: (i: number) => void | Promise<void>, count: number, { fps, stale, onProgress }: Omit<Job, "side">, codec: "avc" | "vp9", bitrate: number): Promise<Blob | undefined> {
+  const clear = codec === "vp9", target = new BufferTarget(), output = new Output({ format: clear ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: "in-memory" }), target }), source = new CanvasSource(canvas, { codec, bitrate, alpha: clear ? "keep" : "discard", keyFrameInterval: 2 });
   output.addVideoTrack(source, { frameRate: fps });
   await output.start();
-  const count = Math.round(scene.length * fps);
   for (let i = 0; i < count; i++) {
-    await shoot(g, scene, i / fps);
+    await draw(i);
     await source.add(i / fps, 1 / fps);
     onProgress((i + 1) / count);
     if (i % 4 === 3) { await new Promise((next) => setTimeout(next)); if (stale()) { await output.cancel(); return; } }

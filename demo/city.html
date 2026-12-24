@@ -1,0 +1,24 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=theme-color content="#454952"><link rel=icon href="data:,"><title>Type a word and watch a city build it</title><meta name=description content="Cranes put up your word in a small 3D city, one letter at a time. Share the link or save the video. Free, and it runs in your browser.">
+<style>
+@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900}
+:root{color-scheme:light;--ink:#18202e;--soft:#4d586c;--pale:#eef2f8;--roof:#c9321f}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;font:400 16px/1.45 Inter,sans-serif;-webkit-font-smoothing:antialiased;font-synthesis:none;-webkit-text-size-adjust:100%;background:#454952;color:var(--ink)}h1,p{margin:0}button,input{font:inherit;color:inherit}button{border:0;cursor:pointer;touch-action:manipulation}:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#stage{position:fixed;inset:0}#stage canvas{display:block;width:100%;height:100%;object-fit:contain}
+.panel{position:fixed;left:max(24px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:392px;padding:22px;border-radius:26px;background:#fff}
+h1{font-size:29px;line-height:1.08;font-weight:660;letter-spacing:-.035em;text-wrap:balance}
+form{display:flex;gap:8px;margin-top:16px}input{flex:1;min-width:0;height:52px;padding:0 16px;border:0;border-radius:14px;background:var(--pale);font-size:19px;font-weight:600;text-transform:uppercase}input::placeholder{color:var(--soft);font-weight:500;text-transform:none}
+button{transition:transform .15s ease-out,background-color .15s ease-out}button:active{transform:scale(.97)}button:disabled{opacity:.5;cursor:default;transform:none}
+#go{height:52px;padding:0 20px;border-radius:14px;background:var(--roof);color:#fff;font-weight:620}
+.extra{display:flex;gap:8px;margin-top:8px}.extra button{flex:1;min-height:44px;padding:0 8px;border-radius:12px;background:var(--pale);font-size:15px;font-weight:550;white-space:nowrap}
+#note{min-height:22px;margin-top:12px;font-size:15px;color:var(--soft);font-variant-numeric:tabular-nums;text-wrap:pretty}#note a{color:inherit;text-underline-offset:3px}
+@media(hover:hover){.extra button:hover:enabled{background:#e1e8f2}#go:hover:enabled{background:#b42c1b}}
+@media(max-width:760px),(max-height:520px) and (max-width:900px){body{background:#fff}#stage{position:relative;inset:auto;height:min(calc(100svh - 262px),150vw);min-height:300px}.panel{position:static;width:auto;border-radius:0;padding:20px 20px max(20px,env(safe-area-inset-bottom))}h1{font-size:26px}}
+</style>
+<div id=stage><canvas id=view role=img aria-label="A small 3D city"></canvas></div>
+<main class=panel>
+<h1>Type a word and the city builds it</h1>
+<form id=form><input id=word aria-label="Your word" placeholder="Your name, your team" autocomplete=off autocapitalize=characters spellcheck=false enterkeyhint=go maxlength=24><button id=go>Build it</button></form>
+<div class=extra><button id=link type=button>Copy link</button><button id=picture type=button>Save picture</button><button id=video type=button>Save video</button></div>
+<p id=note role=status>Made with <a href="./">moodmark</a>, free and open source.</p>
+</main>
+<script type=module src="./main.js"></script></html>
