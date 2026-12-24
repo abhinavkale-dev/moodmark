@@ -1,6 +1,7 @@
 import { FINISHES, moodmark, STATES, type Finish, type Moodmark, type Options, type State } from "moodmark";
 import { tabIcon } from "moodmark/tab";
 import { BRANDS } from "./brands";
+import { roll } from "./roll";
 import { colorsFor, forget, recall, takeLogo } from "./own";
 import { thing } from "./things";
 import { tiles } from "./tiles";
@@ -100,6 +101,9 @@ takeLogo($("#give button"), $("#hero"), async (own) => {
 // Clips play only while they're on screen, and stay still when motion is unwelcome.
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { const seen = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => { const clip = target as HTMLVideoElement; if (isIntersecting) void clip.play().catch(() => {}); else clip.pause(); }), { threshold: 0.4 }); document.querySelectorAll("#clips video").forEach((clip) => seen.observe(clip)); }
 $("#game-art").innerHTML = ["Shoe", "Parcel"].map((name) => `<img alt="" src="data:image/svg+xml,${encodeURIComponent(thing(name).svg)}">`).join("");
+
+const drive = $<HTMLButtonElement>("#roll");
+drive.onclick = () => { touring = false; drive.disabled = true; const free = () => { drive.disabled = false; }; roll({ onEnd: free }).catch((error: Error) => { free(); $("#say").textContent = error.message; }); };
 
 const speak = () => code("#level", `<Moodmark svg="/logo.svg" state="listening" level={‹${loudness.valueAsNumber.toFixed(2)}›} />`);
 loudness.oninput = speak;

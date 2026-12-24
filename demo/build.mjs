@@ -28,3 +28,5 @@ for (const [page, entry] of [["index.html", "main.ts"], ["components.html", "com
   if (page === "game.html") writeFileSync(at("site/404.html"), html.replaceAll('href="./', 'href="/'));
   console.log(`site/${page} ${Math.round(html.length / 1024)} KB`);
 }
+// The steamroller on its own, for one line on any page.
+await build({ stdin: { contents: 'import { roll } from "./roll"; void roll();', resolveDir: at("demo"), loader: "ts" }, outfile: at("site/roll.js"), bundle: true, minify: true, format: "iife", target: "es2022", logLevel: "error" });
