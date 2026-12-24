@@ -2,3 +2,5 @@ node_modules
 dist
 site
 *.tgz
+.vercel
+.env*
