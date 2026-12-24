@@ -59,9 +59,10 @@ const tests = {
     await page.locator("input[type=range]").fill("950"); await part("server", "error"); await press("Open a page"); await page.getByText("There are too many visitors, so the server fell over.").waitFor({ timeout: 12000 });
     await page.locator("input[type=range]").fill("700"); await part("server", "worried"); await done();
   },
-  async "game: ends when it hits something, can be survived, and runs with your logo"() {
+  async "game: ends when it hits something, can be survived, and anything can run"() {
     const { page, press, done } = await open(at("site/game.html").href);
-    await press("Play"); await page.locator('.mm-game-runner canvas[aria-label="Miso, error"]').waitFor({ timeout: 9000 }); await page.getByText("That’s your best yet").waitFor();
+    await press("Play"); await page.locator('.mm-game-runner canvas[aria-label="Shoe, error"]').waitFor({ timeout: 9000 }); await page.getByText("That’s your best yet").waitFor();
+    await press("🍕"); await page.locator('.mm-game-runner canvas[aria-label="🍕"]').waitFor(); await press("Anything else");
     await page.setInputFiles("#file", { name: "ring.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#e11" stroke-width="4"><circle cx="12" cy="12" r="9"/></svg>') });
     await page.locator('.mm-game-runner canvas[aria-label="ring"]').waitFor(); await press("Play");
     // Jumps when something is just ahead, for ten seconds.
@@ -76,7 +77,7 @@ const tests = {
     assert.ok(alive); await done();
   },
   async "phones: nothing scrolls sideways"() {
-    for (const name of ["uses", "stream", "index", "explain", "game"]) { const { page, done } = await open(at(`site/${name}.html`).href, { viewport: { width: 375, height: 780 } }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375, name); await done(); }
+    for (const name of ["uses", "stream", "index", "explain", "game", "make"]) { const { page, done } = await open(at(`site/${name}.html`).href, { viewport: { width: 375, height: 780 } }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375, name); await done(); }
   },
   async "agent buddy: follows each session, and only answers this computer"() {
     const server = spawn(process.execPath, [fileURLToPath(at("examples/agent-buddy.mjs")), "", "4799"]), url = "http://127.0.0.1:4799";
@@ -105,6 +106,6 @@ const tests = {
 };
 
 let failed = 0;
-for (const [name, run] of Object.entries(tests)) try { await run(); console.log("ok   ", name); } catch (error) { failed++; console.log("FAIL ", name); console.log(error.message ?? error); }
+for (const [name, run] of Object.entries(tests)) if (name.includes(process.argv[2] ?? "")) try { await run(); console.log("ok   ", name); } catch (error) { failed++; console.log("FAIL ", name); console.log(error.message ?? error); }
 await browser.close();
 if (failed) process.exit(1);

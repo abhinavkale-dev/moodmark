@@ -63,6 +63,12 @@ const tests = {
     }
     await done();
   },
+  async "making things: clips play on screen, and each one opens its maker"() {
+    const { page, done } = await open(); await page.locator("#clips").evaluate((el) => el.scrollIntoView());
+    await page.waitForFunction(() => [...document.querySelectorAll("#clips video")].slice(0, 3).every((clip) => !clip.paused && clip.currentTime > 0.2), undefined, { timeout: 8000 });
+    for (const [name, title] of [["Announce something"], ["Tell a tiny story"], ["Explain how it works"], ["Make a sticker"], ["Play as anything", "This page ran away"]]) { await page.locator("#clips a").filter({ hasText: name }).click(); await page.getByRole("heading", { level: 1, name: title ?? name }).waitFor(); await page.goBack(); await page.locator("#clips").waitFor(); }
+    await done();
+  },
   async "install tabs, copying and the loudness slider"() {
     const { page, press, text, done } = await open({ permissions: ["clipboard-read", "clipboard-write"] });
     await press("bun"); await page.locator("#install .code button").click(); await page.getByText("Copied").waitFor(); assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "bun add moodmark");

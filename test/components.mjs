@@ -84,6 +84,11 @@ const tests = {
     const gap = await page.evaluate(async () => { const fly = document.querySelector("#splash .mm-splash > div"), run = fly.getAnimations()[0]; run.pause(); run.currentTime = 699.99; const a = fly.getBoundingClientRect(), b = document.querySelector("#splash .app-bar span").getBoundingClientRect(); run.play(); return Math.hypot(a.x - b.x, a.y - b.y) + Math.abs(a.width - b.width); });
     assert.ok(gap < 1, String(gap)); await page.locator("#splash .mm-splash").waitFor({ state: "detached" }); assert.equal(await page.locator("#splash .app-bar span").evaluate((e) => getComputedStyle(e).visibility), "visible"); await done();
   },
+  async "system map: a request goes through, or a part is down"() {
+    const { page, done } = await open(), map = page.locator("#map"), part = (id, state) => map.locator(`[data-part=${id}][data-state=${state}]`).waitFor(); await map.scrollIntoViewIfNeeded();
+    await map.getByRole("button", { name: "Send a request" }).click(); await part("server", "working"); await part("database", "done"); await part("browser", "done");
+    await map.getByRole("button", { name: "Send it, but fail" }).click(); await part("database", "error"); await map.getByText("Down", { exact: true }).waitFor(); await done();
+  },
   async "your logo, bad file, dark, copy"() {
     const { page, done } = await open({ permissions: ["clipboard-read", "clipboard-write"] }), pick = page.locator(".picker input");
     await pick.setInputFiles({ name: "notes.svg", mimeType: "image/svg+xml", buffer: Buffer.from("hello") }); await page.getByRole("alert").waitFor();

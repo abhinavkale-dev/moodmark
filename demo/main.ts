@@ -2,6 +2,7 @@ import { FINISHES, moodmark, STATES, type Finish, type Moodmark, type Options, t
 import { tabIcon } from "moodmark/tab";
 import { BRANDS } from "./brands";
 import { colorsFor, forget, recall, takeLogo } from "./own";
+import { thing } from "./things";
 import { tiles } from "./tiles";
 
 const $ = <E extends HTMLElement>(q: string) => document.querySelector<E>(q)!;
@@ -95,6 +96,10 @@ takeLogo($("#give button"), $("#hero"), async (own) => {
   slots[0]!.reveal();
   $("#say").replaceChildren("That’s yours. It’s in the examples below too. ", Object.assign(document.createElement("a"), { href: "./jobs.html", textContent: "See it do nine jobs" }));
 }, (message) => ($("#say").textContent = message));
+
+// Clips play only while they're on screen, and stay still when motion is unwelcome.
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { const seen = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => { const clip = target as HTMLVideoElement; if (isIntersecting) void clip.play().catch(() => {}); else clip.pause(); }), { threshold: 0.4 }); document.querySelectorAll("#clips video").forEach((clip) => seen.observe(clip)); }
+$("#game-art").innerHTML = ["Shoe", "Parcel"].map((name) => `<img alt="" src="data:image/svg+xml,${encodeURIComponent(thing(name).svg)}">`).join("");
 
 const speak = () => code("#level", `<Moodmark svg="/logo.svg" state="listening" level={‹${loudness.valueAsNumber.toFixed(2)}›} />`);
 loudness.oninput = speak;

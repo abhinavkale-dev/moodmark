@@ -33,7 +33,7 @@
   "scripts": {
     "build": "tsup && tsc --declaration --emitDeclarationOnly --noEmit false --rootDir src --outDir dist",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.components.json",
-    "test": "node test/moodmark.mjs && node test/tab.mjs && npm run site && node test/components.mjs && node test/showcase.mjs && node test/maker.mjs && node test/landing.mjs && node test/uses.mjs && node test/action.mjs && node test/chat.mjs",
+    "test": "node test/moodmark.mjs && node test/tab.mjs && npm run site && node test/components.mjs && node test/showcase.mjs && node test/maker.mjs && node test/landing.mjs && node test/make.mjs && node test/uses.mjs && node test/action.mjs && node test/chat.mjs",
     "site": "node demo/build.mjs",
     "action": "esbuild action/render.ts --bundle --minify --format=esm --target=es2022 --outfile=action/page.js",
     "prepublishOnly": "npm run build && npm run typecheck"
@@ -52,6 +52,7 @@
     "ai": "^7.1.19",
     "esbuild": "^0.28.2",
     "gifenc": "^1.0.3",
+    "mediabunny": "^1.66.8",
     "playwright-core": "^1.66.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -7,6 +7,7 @@ import { AssistantMessage, type ReplyStatus } from "../components/assistant-mess
 import { PromptBar } from "../components/prompt-bar";
 import { SplashScreen } from "../components/splash-screen";
 import { StatusToast } from "../components/status-toast";
+import { SystemMap, type SystemMapProps } from "../components/system-map";
 import { UploadBox } from "../components/upload-box";
 import { VoiceButton } from "../components/voice-button";
 import actionCode from "../components/action-button.tsx?raw";
@@ -15,9 +16,11 @@ import messageCode from "../components/assistant-message.tsx?raw";
 import promptCode from "../components/prompt-bar.tsx?raw";
 import splashCode from "../components/splash-screen.tsx?raw";
 import toastCode from "../components/status-toast.tsx?raw";
+import mapCode from "../components/system-map.tsx?raw";
 import uploadCode from "../components/upload-box.tsx?raw";
 import voiceCode from "../components/voice-button.tsx?raw";
 import styles from "../components/styles.css?raw";
+import { BROWSER, DATABASE, SERVER } from "./characters";
 import { LOGOS } from "./logos.js";
 
 interface Brand { name: string; svg: string }
@@ -116,6 +119,22 @@ function Toast({ svg, name }: Brand) {
   );
 }
 
+/** Uses its own three characters, since each part of a system is a different thing. */
+function Map() {
+  const [travel, setTravel] = useState<SystemMapProps["travel"]>(), [at, setAt] = useState(-1), [down, setDown] = useState(false), run = useRef(0), parts = [BROWSER, SERVER, DATABASE];
+  const start = async (fails: boolean) => {
+    const me = ++run.current, stale = () => run.current !== me; setDown(false); setAt(0);
+    for (const next of [1, 2]) { setTravel({ from: parts[next - 1]!.id, to: parts[next]!.id }); await wait(900); if (stale()) return; setTravel(undefined); setAt(next); setDown(fails && next === 2); await wait(700); if (stale()) return; }
+    if (!fails) setAt(3);
+  };
+  return (
+    <div className="map">
+      <SystemMap travel={travel} parts={parts.map((part, i) => ({ id: part.id, name: part.name, logo: part.svg, state: down && i === 2 ? "error" : at === 3 ? "done" : at === i ? "working" : "idle", note: down && i === 2 ? "Down" : at === 3 ? "Done" : at === i ? "Working" : "Ready" }))} />
+      <div className="mm-row"><button type="button" className="mm-button" onClick={() => start(false)}>Send a request</button><button type="button" className="mm-button" onClick={() => start(true)}>Send it, but fail</button></div>
+    </div>
+  );
+}
+
 function Splash({ svg, name }: Brand) {
   const [ready, setReady] = useState(false), [round, setRound] = useState(0), mark = useRef<HTMLSpanElement>(null), timer = useRef(0);
   const start = () => { clearTimeout(timer.current); setReady(false); setRound((n) => n + 1); timer.current = window.setTimeout(() => setReady(true), 2400); };
@@ -188,6 +207,7 @@ function Page() {
         <Piece area="toast" name="Status toast" about="One message that follows a job from start to finish." code={{ "Copy code": toastCode }}><Toast {...brand} /></Piece>
         <Piece area="splash" name="Splash screen" about="The loading logo flies into your header the moment the app is ready." code={{ "Copy code": splashCode }}><Splash {...brand} /></Piece>
         <Piece area="tab" name="Browser tab icon" about="Your logo works in the tab, and the tick waits until someone looks." code={{ "Copy code": TAB_CODE }}><Tab {...brand} /></Piece>
+        <Piece area="map" name="System map" about="Shows a message moving between parts, and which one is down." code={{ "Copy code": mapCode }}><Map /></Piece>
       </div>
     </main>
   );

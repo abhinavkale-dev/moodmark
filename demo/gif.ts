@@ -42,27 +42,32 @@ const channels = (color: string) => { const c = document.createElement("canvas")
 export async function makeGif(look: Look, { size, fps, limit, stale, onProgress }: { size: number; fps: number; limit?: number; stale(): boolean; onProgress(part: number): void }): Promise<Uint8Array<ArrayBuffer> | undefined> {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
-  const g = canvas.getContext("2d", { willReadFrequently: true })!, crop = frame(look), count = Math.round(look.move.length * fps), clear = !look.background, edge = channels(look.edge), frames: Uint8ClampedArray[] = [];
+  const g = canvas.getContext("2d", { willReadFrequently: true })!, crop = frame(look), count = Math.round(look.move.length * fps), frames: Uint8ClampedArray[] = [];
   for (let i = 0; i < count; i++) {
     paint(g, look, crop, i / count);
-    const { data } = g.getImageData(0, 0, size, size);
-    // GIF pixels are fully on or off, so soft edges are blended into the page colour first.
-    if (clear) for (let at = 0; at < data.length; at += 4) { const a = data[at + 3]! / 255; if (a < 0.5) data[at + 3] = 0; else { for (let c = 0; c < 3; c++) data[at + c] = data[at + c]! * a + edge[c]! * (1 - a); data[at + 3] = 255; } }
-    frames.push(data);
+    frames.push(g.getImageData(0, 0, size, size).data);
     onProgress((i + 1) / count);
     if (i % 3 === 2) { await new Promise((next) => setTimeout(next)); if (stale()) return; }
   }
+  return encodeGif(frames, { width: size, height: size, fps, limit, edge: look.background ? undefined : look.edge, stale });
+}
+
+/** `edge` is the page colour that soft edges blend into, and makes the GIF see-through. Changes `frames`. */
+export async function encodeGif(frames: Uint8ClampedArray[], { width, height, fps, limit, edge, stale }: { width: number; height: number; fps: number; limit?: number; edge?: string; stale(): boolean }): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  const clear = edge !== undefined, total = width * height;
+  // GIF pixels are fully on or off, so soft edges are blended into the page colour first.
+  if (clear) { const page = channels(edge); for (const data of frames) for (let at = 0; at < data.length; at += 4) { const a = data[at + 3]! / 255; if (a < 0.5) data[at + 3] = 0; else { for (let c = 0; c < 3; c++) data[at + c] = data[at + c]! * a + page[c]! * (1 - a); data[at + 3] = 255; } } }
 
   // One palette for every frame, so colours never flicker.
-  const seen: number[] = [], gap = Math.max(1, Math.round((count * size * size) / 160000));
-  frames.forEach((data, f) => { for (let p = f % gap; p < size * size; p += gap) if (data[p * 4 + 3]) seen.push(data[p * 4]!, data[p * 4 + 1]!, data[p * 4 + 2]!, 255); });
+  const seen: number[] = [], gap = Math.max(1, Math.round((frames.length * total) / 160000));
+  frames.forEach((data, f) => { for (let p = f % gap; p < total; p += gap) if (data[p * 4 + 3]) seen.push(data[p * 4]!, data[p * 4 + 1]!, data[p * 4 + 2]!, 255); });
   for (const colors of [255, 128, 64, 32, 16]) {
     const palette = quantize(new Uint8Array(seen), colors), gif = GIFEncoder(), hole = palette.length;
     if (clear) palette.push([0, 0, 0]);
     frames.forEach((data, i) => {
       const index = applyPalette(data, clear ? palette.slice(0, hole) : palette);
       if (clear) for (let p = 0; p < index.length; p++) if (!data[p * 4 + 3]) index[p] = hole;
-      gif.writeFrame(index, size, size, { palette: i ? undefined : palette, delay: 1000 / fps, transparent: clear, transparentIndex: hole, dispose: clear ? 2 : 1 });
+      gif.writeFrame(index, width, height, { palette: i ? undefined : palette, delay: 1000 / fps, transparent: clear, transparentIndex: hole, dispose: clear ? 2 : 1 });
     });
     gif.finish();
     const bytes = gif.bytes();

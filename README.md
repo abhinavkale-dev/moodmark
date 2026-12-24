@@ -86,8 +86,17 @@ Any drawing works. Run `npm run build && npm run site` and open `site/uses.html`
 - **A character for your stream.** `site/stream.html` talks when you talk, on a see-through page for an OBS browser source. OBS blocks the microphone in browser sources unless you start it with `--use-fake-ui-for-media-stream`.
 - **A buddy for coding agents.** `node examples/agent-buddy.mjs` shows what every Claude Code session is doing, and prints the hooks to add.
 - **Streaks that worry** as the day runs out, and **icons that react** with moves of their own.
-- **A system that explains itself.** In `site/explain.html` a browser, a server and a database act out what happens when you open a page, or when one of them breaks. Connect it to real checks and it is a status page.
+- **An explainer people can play with.** In `site/explain.html` a cart carries a message past a browser, a server and a database. Break one and watch it fall over.
 - **A game for your 404 page.** In `site/game.html` your logo runs and jumps over bugs.
+
+## Make a video
+
+Open `site/make.html`, type some words and pick an emoji, a photo or your own SVG. It becomes a solid thing in a small valley with a railway, and you download a finished file. Nothing leaves your browser.
+
+- **Launch video:** your thing rides in on a train and lands in front of a crowd.
+- **Short story:** pick who meets, chases, bumps, grows or wins.
+- **Explainer:** one thing travels past each stop, and a stop can go wrong.
+- **Sticker:** one moving word or thing, see-through, for your own videos.
 
 ## Ready-made components
 
