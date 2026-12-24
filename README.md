@@ -2,17 +2,71 @@
 
 # moodmark
 
-**Your logo, alive.** Turns any SVG logo into a solid object that shows what your app is doing.
+Solid 3D icons that move when something happens in your app. The bell rings, the gift opens, the bin eats the file. Your own logo can come alive too.
 
-**[Try it with your logo](https://moodmark-alpha.vercel.app)**, or see it in [an AI chat](https://moodmark-alpha.vercel.app/chat.html) and [nine small jobs](https://moodmark-alpha.vercel.app/jobs.html).
+**[See all 50 icons](https://moodmark-alpha.vercel.app/icons.html)**, or [try it with your logo](https://moodmark-alpha.vercel.app).
 
-![Three logos listening, thinking, working and finishing](demo/hero.gif)
+![Ten 3D icons, each playing its own move](demo/icons.webp)
 
 ```bash
 npm install moodmark
 ```
 
-About 10 KB zipped. No dependencies. Works with React or plain JavaScript.
+No dependencies. Works with React or plain JavaScript.
+
+## Icons
+
+```tsx
+import { Icon } from "moodmark/icons/react";
+
+<Icon name="bell" />
+<Icon name="heart" size={96} color="#7c3aed" />
+<Icon name="mail" play={sent} /> {/* plays each time `sent` changes, like a counter */}
+```
+
+```html
+<canvas id="bell" style="width: 64px; height: 64px"></canvas>
+```
+
+```js
+import { icon } from "moodmark/icons";
+
+const bell = icon(document.querySelector("#bell"), "bell");
+onMessage(() => bell.play());
+```
+
+They also play when someone points at them, or at the button or link around them.
+
+| | |
+| --- | --- |
+| **Shopping** | `bag` `cart` `card` `coin` `gift` `truck` `box` |
+| **Messages** | `bell` `mail` `chat` `send` `phone` `mic` |
+| **Status** | `check` `warning` `lock` `shield` `key` `clock` `eye` |
+| **Files** | `file` `folder` `download` `cloud` `bin` `search` `book` |
+| **Rewards** | `star` `heart` `trophy` `crown` `fire` `target` `rocket` |
+| **Everything else** | `house` `user` `settings` `calendar` `camera` `pin` `play` `music` `bolt` `sun` `moon` `coffee` `globe` `chart` `bulb` `robot` |
+
+| Option | Default | |
+| --- | --- | --- |
+| `color` | the icon's own | Main color, like `"#3b82f6"`. The darker and lighter parts follow |
+| `label` | none | What screen readers say. Leave it out when the text beside it says the same |
+| `shadow` | `true` | Shadow on the ground |
+| `hover` | `true` | Play when pointed at or focused |
+
+React also takes `size` (default `64`), `play`, `onError`, `className` and `style`.
+
+`icon()` returns `play()`, `color(color)`, `picture(side)` for a see-through PNG, `ready` and `destroy()`.
+
+- **Size:** about 20 KB zipped with all 50 icons.
+- **Many on a page:** they share one WebGL context and only draw while they move.
+- **Less motion:** people who ask for it see still icons.
+- **Needs WebGL 2.** Without it, `ready` rejects and `onError` runs, so you can show something flat.
+
+# Your logo, alive
+
+Turns any SVG logo into a solid object that shows what your app is doing. About 10 KB zipped. See it in [an AI chat](https://moodmark-alpha.vercel.app/chat.html) and [nine small jobs](https://moodmark-alpha.vercel.app/jobs.html).
+
+![Three logos listening, thinking, working and finishing](demo/hero.gif)
 
 ## React
 

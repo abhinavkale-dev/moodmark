@@ -1,13 +1,31 @@
 ---
 name: moodmark
-description: Add a living logo that shows app state (idle, listening, thinking, talking, working, worried, done, error) with the moodmark package. Use when building an AI chat, agent UI, voice UI, loading screen or upload button that should show progress with the product's own logo instead of a spinner.
+description: Add solid 3D icons that play when something happens (bell, mail, cart, gift, check, bin and 44 more), or a living version of the product's own logo that shows app state (idle, listening, thinking, talking, working, worried, done, error), with the moodmark package. Use for notifications, checkout, empty screens, success and error messages, onboarding and feature lists that need a 3D or animated icon, and for AI chats, voice UIs and loading screens that should use the logo instead of a spinner.
 ---
 
 # moodmark
 
+Run `npm install moodmark`. Use icons for things and events, and the logo for what the app itself is doing.
+
+## 3D icons
+
+```tsx
+import { Icon } from "moodmark/icons/react";
+
+<Icon name="mail" size={96} play={sentCount} />
+```
+
+- `play` plays the move each time its value changes. Drive it from the real event. Icons also play on hover and focus of the button or link around them.
+- Names are typed. `ICONS` from `moodmark/icons` lists all 50.
+- `color` changes the main color. Pass `label` only when no text beside the icon says the same.
+- Use them at 48px or more, a few per screen. For small toolbar icons and table rows, keep the app's flat icons.
+- Pass `onError` and show a flat icon there: it runs when the browser has no WebGL 2.
+- Without React: `const bell = icon(canvas, "bell")` from `moodmark/icons`, then `bell.play()`. Set the canvas size in CSS and call `bell.destroy()` when removing it.
+
+## The product's logo
+
 1. Find the product's logo as an SVG. Prefer the compact symbol over the wordmark. If there is only a wordmark or a PNG, tell the user before going on.
-2. Run `npm install moodmark`.
-3. Render one logo per activity, and drive it from state the app already has:
+2. Render one logo per activity, and drive it from state the app already has:
 
 ```tsx
 import { Moodmark } from "moodmark/react";
