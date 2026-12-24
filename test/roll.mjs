@@ -34,7 +34,8 @@ const tests = {
   },
   async "words that change afterwards are never covered by the old ones"() {
     const { page, start, solid, done } = await open("index.html", { reducedMotion: "reduce" }); await start(); await solid(); const all = await hidden(page);
-    await page.getByRole("button", { name: "Error", exact: true }).click(); await page.waitForTimeout(300); assert.equal(await page.locator(".chat span").textContent(), "I lost the connection"); assert.ok((await hidden(page)) <= all); await done();
+    const words = page.locator(".readme [role=status]"), covered = () => words.evaluate((el) => [...CSS.highlights.get("moodmark-flat")].filter((range) => !range.collapsed && el.contains(range.startContainer)).length); assert.equal(await covered(), 17);
+    await page.getByRole("button", { name: "Failing", exact: true }).click(); await page.waitForTimeout(300); assert.equal(await words.textContent(), "The build is failing"); assert.equal(await covered(), 10); assert.ok((await hidden(page)) <= all); await done();
   },
   async "phone: fits, and without motion it turns solid with no drive"() {
     const { page, start, solid, done } = await open("index.html", { viewport: { width: 375, height: 780 }, deviceScaleFactor: 2, reducedMotion: "reduce" }); await start(); await solid();
