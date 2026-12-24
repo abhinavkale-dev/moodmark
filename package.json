@@ -1,7 +1,7 @@
 {
   "name": "moodmark",
   "version": "0.1.0",
-  "description": "Your logo, alive. Turns any SVG logo into a solid object that shows what your app is doing.",
+  "description": "50 solid 3D icons that move when something happens in your app, and your own logo as a living 3D object.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -28,12 +28,20 @@
     "./tab": {
       "types": "./dist/tab.d.ts",
       "default": "./dist/tab.js"
+    },
+    "./icons": {
+      "types": "./dist/icons.d.ts",
+      "default": "./dist/icons.js"
+    },
+    "./icons/react": {
+      "types": "./dist/icons-react.d.ts",
+      "default": "./dist/icons-react.js"
     }
   },
   "scripts": {
     "build": "tsup && tsc --declaration --emitDeclarationOnly --noEmit false --rootDir src --outDir dist",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.components.json",
-    "test": "node test/moodmark.mjs && node test/tab.mjs && npm run site && node test/components.mjs && node test/showcase.mjs && node test/maker.mjs && node test/landing.mjs && node test/make.mjs && node test/uses.mjs && node test/action.mjs && node test/chat.mjs",
+    "test": "node test/moodmark.mjs && node test/tab.mjs && npm run site && node test/components.mjs && node test/showcase.mjs && node test/maker.mjs && node test/landing.mjs && node test/icons.mjs && node test/make.mjs && node test/uses.mjs && node test/action.mjs && node test/chat.mjs",
     "site": "node demo/build.mjs",
     "action": "esbuild action/render.ts --bundle --minify --format=esm --target=es2022 --outfile=action/page.js",
     "prepublishOnly": "npm run build && npm run typecheck"
@@ -61,12 +69,15 @@
     "zod": "^4.6.7"
   },
   "keywords": [
+    "icons",
+    "3d",
+    "animated-icons",
+    "react-icons",
     "logo",
     "svg",
     "loading",
     "spinner",
     "ai",
-    "agent",
     "chat",
     "animation",
     "react",
