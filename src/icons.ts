@@ -48,7 +48,7 @@ export function icon(canvas: HTMLCanvasElement, name: IconName, options: IconOpt
     if (canvas.width !== side || canvas.height !== side) canvas.width = canvas.height = side; else paper.clearRect(0, 0, side, side);
     s.copy(paper, fine, side); drawn = true; done();
   };
-  const settle = () => { if (moving.has(step)) return; try { paint(canvas.clientWidth * devicePixelRatio < 160 ? 5 : 3); } catch (why) { fail(why); } };
+  const settle = () => { if (moving.has(step)) return; try { if (!drawn && !shared().prepare(drawing)) { fresh.unshift(settle); return; } paint(canvas.clientWidth * devicePixelRatio < 160 ? 5 : 3); } catch (why) { fail(why); } };
   const queue = () => { const line = drawn ? waiting : fresh; if (!line.includes(settle)) line.push(settle); wake(); };
   function step(now: number) {
     if (from < 0) from = now; const t = (now - from) / 1000, part = Math.min(detail, Math.sqrt(3 / Math.max(3, moving.size)));

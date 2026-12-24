@@ -73,10 +73,16 @@ void main(){vec4 c=vec4(0);if(rays<2){c=(ray((gl_FragCoord.xy+vec2(-.25,.25)-.5*
 
 /** How high the pillow stands over each spot (the shape a stretched sheet takes when blown up), 0 to 1. */
 function pillow(distance: Float32Array): Float32Array {
-  const n = N / 2, u = new Float32Array(n * n), found: number[] = [];
-  for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) if (distance[y * 2 * N + x * 2]! < 0) found.push(y * n + x);
-  const inside = Int32Array.from(found), last = inside.length - 1;
-  for (let turn = 0; turn < 260; turn++) for (let k = 0, back = (turn + 1) & 2; k <= last; k++) { const i = inside[back ? last - k : k]!; u[i]! += 1.93 * ((u[i - 1]! + u[i + 1]! + u[i - n]! + u[i + n]! + 1) / 4 - u[i]!); }
+  const n = N / 2;
+  /** Every `skip`-th spot, starting from a coarser answer when there is one: that settles in far fewer turns. */
+  const blow = (skip: number, turns: number, pull: number, from?: Float32Array) => {
+    const n = N / skip, u = new Float32Array(n * n), found: number[] = [];
+    for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) if (distance[y * skip * N + x * skip]! < 0) { found.push(y * n + x); if (from) u[y * n + x] = from[(y >> 1) * (n / 2) + (x >> 1)]! * 4; }
+    const inside = Int32Array.from(found), last = inside.length - 1;
+    for (let turn = 0; turn < turns; turn++) for (let k = 0, back = (turn + 1) & 2; k <= last; k++) { const i = inside[back ? last - k : k]!; u[i]! += pull * ((u[i - 1]! + u[i + 1]! + u[i - n]! + u[i + n]! + 1) / 4 - u[i]!); }
+    return { u, inside };
+  };
+  const { u, inside } = blow(2, 70, 1.9, blow(4, 130, 1.88).u);
   for (let turn = 0; turn < 3; turn++) { const was = u.slice(); for (const i of inside) u[i] = (was[i]! * 4 + 2 * (was[i - 1]! + was[i + 1]! + was[i - n]! + was[i + n]!) + was[i - n - 1]! + was[i - n + 1]! + was[i + n - 1]! + was[i + n + 1]!) / 16; }
   const top = u.reduce((a, b) => Math.max(a, b), 1e-6), at = (x: number, y: number) => u[Math.min(n - 1, y) * n + Math.min(n - 1, x)]!;
   return Float32Array.from(distance, (_, i) => { const x = (i % N) >> 1, y = ((i / N) | 0) >> 1, fx = (i % N) & 1 ? 0.5 : 0, fy = ((i / N) | 0) & 1 ? 0.5 : 0; return ((at(x, y) * (1 - fx) + at(x + 1, y) * fx) * (1 - fy) + (at(x, y + 1) * (1 - fx) + at(x + 1, y + 1) * fx) * fy) / top; });
@@ -107,6 +113,11 @@ export class Studio {
     for (let i = 0; i < d.length; i++) { both[i * 2] = d[i]!; both[i * 2 + 1] = h?.[i] ?? 0; if (d[i]! < 0) { w = Math.max(w, Math.abs((i % N) - N / 2)); t = Math.max(t, Math.abs(((i / N) | 0) - N / 2)); } }
     this.layers.set(key, (found = { at: this.layers.size, w: w * UNIT, h: t * UNIT })); this.g.texSubImage3D(this.g.TEXTURE_2D_ARRAY, 0, 0, 0, found.at, N, N, 1, this.g.RG, this.g.FLOAT, both); return found;
   }
+  /** Prepares one outline this icon still needs. True once it has them all, so a page of icons can spread the work over frames. */
+  prepare(icon: Drawing) {
+    const next = icon.parts.find((p) => { const cut = p.push ?? p.spin; return cut && !this.layers.has(`${cut}${!!p.puff}`); });
+    if (next) this.layer((next.push ?? next.spin)!, !!next.puff); return !next;
+  }
   /** Puts the last drawing, `side` pixels wide, on a 2D canvas that is `to` wide. */
   copy(paper: CanvasRenderingContext2D, side: number, to = side) { paper.drawImage(this.canvas, 0, this.canvas.height - side, side, side, 0, 0, to, to); }
   /** Draws one icon, `side` pixels across, with `rays` by `rays` rays for each pixel, or 2 when `rays` is 1. */
@@ -126,7 +137,7 @@ export class Studio {
       K.set([kind, layer?.at ?? 0, size * squeeze, round], i); G.set([a, b, c, p.puff ?? 0], i); T.set([ink[0] * light, ink[1] * light, ink[2] * light, p.matte ? 0.25 : 1], i); S.set([m[3]!, m[7]!, m[11]!, reach * size * stretch + 0.01], i);
     }
     if (this.canvas.height < side) this.canvas.width = this.canvas.height = side; // only grows: a new size is slow
-    g.viewport(0, 0, side, side); g.uniform2f(this.spots.R!, side, side); const yaw = 0.5, pitch = 0.3, far = 8.6; g.uniform3f(this.spots.eye!, Math.sin(yaw) * Math.cos(pitch) * far, Math.sin(pitch) * far, Math.cos(yaw) * Math.cos(pitch) * far);
+    g.clear(g.COLOR_BUFFER_BIT); /* or the last, larger picture shows along the edge */ g.viewport(0, 0, side, side); g.uniform2f(this.spots.R!, side, side); const yaw = 0.5, pitch = 0.3, far = 8.6; g.uniform3f(this.spots.eye!, Math.sin(yaw) * Math.cos(pitch) * far, Math.sin(pitch) * far, Math.cos(yaw) * Math.cos(pitch) * far);
     g.uniform1i(this.spots.count!, count); g.uniform1i(this.spots.rays!, rays); g.uniform1f(this.spots.foot!, foot); g.uniform1f(this.spots.shade!, shadow ? 1 : 0);
     [...rows, K, G, T, S].forEach((v, i) => g.uniform4fv(this.spots["ABCKGTS"[i]!]!, v)); g.drawArrays(g.TRIANGLES, 0, 3);
   }
