@@ -17,7 +17,7 @@ const helpers = `
   window.filled = (c) => { const p = pixels(c); let n = 0; for (let i = 3; i < p.length; i += 4) if (p[i] > 200) n++; return n / (p.length / 4); };
   window.pieces = (c) => { const p = pixels(c), w = c.width, h = c.height, seen = new Uint8Array(w * h); let n = 0; for (let s = 0; s < w * h; s++) { if (seen[s] || p[s * 4 + 3] < 200) continue; const stack = [s]; seen[s] = 1; let area = 0; while (stack.length) { const i = stack.pop(), x = i % w; area++; for (const j of [x && i - 1, x < w - 1 && i + 1, i - w, i + w]) if (j > 0 && j < w * h && !seen[j] && p[j * 4 + 3] >= 200) { seen[j] = 1; stack.push(j); } } if (area > 12) n++; } return n; };
   window.average = (c) => { const p = pixels(c), t = [0, 0, 0]; let n = 0; for (let i = 0; i < p.length; i += 4) if (p[i + 3] > 250) { n++; for (let k = 0; k < 3; k++) t[k] += p[i + k]; } return t.map((v) => Math.round(v / n)); };`;
-const files = { "/": ["text/html", "<!doctype html><meta charset=utf-8><body style='margin:0'><script src=/test.js></script>"], "/test.js": ["text/javascript", helpers + bundle.outputFiles[0].text], "/logo.svg": ["image/svg+xml", LOGOS[0].svg] };
+const files = { "/": ["text/html", "<!doctype html><meta charset=utf-8><body style='margin:0'><script src=/test.js></script>"], "/strict": ["text/html", `<!doctype html><meta charset=utf-8><meta http-equiv=Content-Security-Policy content="worker-src 'none'"><body style='margin:0'><script src=/test.js></script>`], "/test.js": ["text/javascript", helpers + bundle.outputFiles[0].text], "/logo.svg": ["image/svg+xml", LOGOS[0].svg] };
 const server = createServer((req, res) => { const file = files[req.url]; res.writeHead(file ? 200 : 404, { "content-type": file?.[0] ?? "text/plain" }); res.end(file?.[1]); });
 await new Promise((r) => server.listen(0, r));
 const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu"] });
@@ -152,6 +152,12 @@ const tests = {
     assert.match(result.error, /nothing visible/);
     delete result.error;
     assert.deepEqual(result, { drawn: true, width: 100, label: "Pollen, thinking", same: true, heard: true, left: 0 });
+  },
+  "the same picture on a page that doesn't allow workers": async (page) => {
+    let workers = 0; page.on("worker", () => workers++); await page.emulateMedia({ reducedMotion: "reduce" });
+    const draw = () => page.evaluate(async (svg) => { const c = add(200), m = moodmark(c, svg); await m.ready; await wait(300); return c.toDataURL(); }, LOGOS[0].svg);
+    const usual = await draw(); assert.ok(workers > 0, "it is shaped off to the side"); workers = 0;
+    await page.goto(new URL("/strict", page.url()).href); assert.equal(await draw(), usual); assert.equal(workers, 0);
   },
   "React: renders on a server": async () => {
     const html = renderToString(createElement(Moodmark, { svg: LOGOS[0].svg, state: "working", label: "Pollen" }));

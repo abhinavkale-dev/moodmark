@@ -1,6 +1,6 @@
 // Shows the city live. What stands still is lit slowly, once, and kept as a picture; only what moves is drawn on every frame.
 import * as T from "three";
-import { batch, type Batch } from "./kit";
+import { batch, gatherSlowly, type Batch } from "./kit";
 import { city, stage } from "./plan";
 import { word, type Word } from "./word";
 
@@ -16,7 +16,7 @@ interface Plate { sun: T.WebGLRenderTarget; sky: T.WebGLRenderTarget; depth: T.W
 export interface View { resize(w: number, h: number): void; /** Starts building a word. */ build(rows: string[]): void; /** Moves everything on by dt seconds and draws it. */ frame(dt: number): void; /** Lights everything that stands still, all at once. */ settle(): void; /** Jumps to the finished word. */ skip(): void; /** Starts over from the empty park. */ replay(rows: string[]): void; /** Whether it is still lighting what stands still, which takes longer than a usual frame. */ readonly lighting: boolean; readonly length: number; readonly renderer: T.WebGLRenderer }
 
 /** `small` is for phones: fewer light passes and smaller shadows. */
-export function view(canvas: HTMLCanvasElement, small: boolean): View {
+export async function view(canvas: HTMLCanvasElement, small: boolean): Promise<View> {
   const r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }), PASSES = small ? 20 : 32, MAP = small ? 2048 : 4096; r.toneMapping = T.NoToneMapping; r.outputColorSpace = T.LinearSRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = T.BasicShadowMap; /* the passes soften it, see SHADE */ r.autoClear = false;
   const el = (33 * Math.PI) / 180, cam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 700); cam.position.set(Math.SQRT1_2 * Math.cos(el), Math.sin(el), Math.SQRT1_2 * Math.cos(el)).multiplyScalar(300).add(MIDDLE); cam.lookAt(MIDDLE);
   const eye = new T.OrthographicCamera(-REACH, REACH, REACH, -REACH, 1, 500); eye.position.copy(NOON).multiplyScalar(220).add(MIDDLE); eye.lookAt(MIDDLE); eye.updateMatrixWorld(); const toSun = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse);
@@ -45,7 +45,7 @@ c+=.0088*(SKY*up*1.5+SUN*l*s);vec3 h=normalize(toSunDir+eye);float a=rough*rough
   const ground = pass(`uniform sampler2D sunny,shady;uniform highp sampler2D far,moves;uniform mat4 toSun;${TONE}${SHADE}void main(){float d=texture2D(far,vUv).r;vec3 p=(toSun*vec4(vec3(vUv,d)*2.-1.,1.)).xyz;p.z-=.0009;gl_FragDepth=d;gl_FragColor=vec4(tone(texture2D(shady,vUv).rgb+texture2D(sunny,vUv).rgb*lit(moves,p,.0011)),1.);}`, back, { depthTest: true, depthWrite: true, depthFunc: T.AlwaysDepth });
 
   // ---- the city ----------------------------------------------------------------
-  let roads!: ReturnType<typeof city>, now = 0, owed = 0, width = 1, height = 1; const base = batch(() => { roads = city(); }, (rough, glow, moving) => (moving ? fast(rough, glow, false) : slow(rough, glow))); still.add(base.still); live.add(base.live);
+  let roads!: Awaited<ReturnType<typeof city>>, now = 0, owed = 0, width = 1, height = 1; const base = batch(await gatherSlowly(async () => { roads = await city(); }), (rough, glow, moving) => (moving ? fast(rough, glow, false) : slow(rough, glow))); still.add(base.still); live.add(base.live);
   /** The word that is up or going up. `at` is its own clock. */
   let up: { plan: Word; solid: Batch; at: number; baked: boolean; shown: number } | undefined, next: string[] | undefined, going = Infinity;
   const show = (p: Plate) => { on = p; back.sunny.value = p.sun.texture; back.shady.value = p.sky.texture; back.far.value = p.depth.depthTexture; shared.still.value = p.block.depthTexture; };

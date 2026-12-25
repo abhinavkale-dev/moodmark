@@ -41,7 +41,7 @@ function loop(now: number) {
 }
 
 try {
-  await document.fonts.load("800 150px Inter"); city = view(canvas, phone);
+  await document.fonts.load("800 150px Inter"); city = await view(canvas, phone);
   const asked = new URLSearchParams(location.search).get("w") ?? ""; rows = rowsOf(asked); if (!rows.length) rows = ["MOOD", "MARK"]; else box.value = rows.join(" ");
   label(); city.build(rows); fit(); new ResizeObserver(() => { if (!filming) fit(); }).observe($("stage")); calm.addEventListener("change", () => { before = 0; if (calm.matches) rest(); }); requestAnimationFrame(loop);
   canvas.addEventListener("webglcontextlost", () => say("The city stopped because the graphics card was busy. Reload the page to start again."));

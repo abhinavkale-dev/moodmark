@@ -1,5 +1,6 @@
 import { UNIT, spread } from "../src/edge";
 import { N, type Shape } from "../src/shape";
+import { measured } from "./measure";
 
 export type V3 = [number, number, number];
 /** One solid piece of a world, in meters. `at` is the middle of its foot, or its center with `hub`. */
@@ -28,15 +29,16 @@ const flat = (half: number): M4 => new Float32Array([1 / half, 0, 0, 0, 0, 1 / h
 const inks = new Map<string, V3>(), rgb = (c: string): V3 => { let v = inks.get(c); if (!v) inks.set(c, (v = [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2) as V3)); return v; };
 
 // Outlines. Things people pick go through moodmark's own shaping; letters and scenery only need an edge, which is far quicker.
-interface Cut { distance: Float32Array; image: HTMLImageElement | HTMLCanvasElement; box: [x0: number, y0: number, x1: number, y1: number]; bevel: number; ink: V3; /** Paint, in pixels. */ side: number; /** Color runs past the edge, so sides never pick up the background. */ bleed?: boolean }
+interface Cut { distance: Float32Array; image: HTMLImageElement | HTMLCanvasElement; box: [x0: number, y0: number, x1: number, y1: number]; /** Where its ink is, in pixels. */ trim?: Bounds; bevel: number; ink: V3; /** Paint, in pixels. */ side: number; /** Color runs past the edge, so sides never pick up the background. */ bleed?: boolean }
+type Bounds = readonly [x0: number, y0: number, x1: number, y1: number];
 const cuts = new Map<string, Cut>(), asked = new Map<string, Promise<void>>();
 /** Lets a page lend shapes it has already made, before an outline is traced here. */
 export const lent: { shaped(svg: string): Shape | undefined; shaping(svg: string): boolean } = { shaped: () => undefined, shaping: () => false };
 /** Drops outlines nobody shows any more. */
 export const forget = (svgs: string[]) => { for (const svg of svgs) { cuts.delete(svg); asked.delete(svg); } };
-const bounds = (data: ArrayLike<number>, w: number, step: number, inside: (v: number) => boolean) => { let x0 = w, x1 = 0, y0 = 1e9, y1 = 0; for (let i = 0; i * step < data.length; i++) if (inside(data[i * step + step - 1]!)) { const x = i % w, y = (i / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return [x0, y0, x1 + 1, y1 + 1] as const; };
+const bounds = (data: Float32Array | Uint8ClampedArray, w: number, step: number, inside: (v: number) => boolean): Bounds => { let x0 = w, x1 = 0, y0 = 1e9, y1 = 0; for (let i = 0; i * step < data.length; i++) if (inside(data[i * step + step - 1]!)) { const x = i % w, y = (i / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return [x0, y0, x1 + 1, y1 + 1] as const; };
 const sheetOf = (w: number, h: number) => Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d", { willReadFrequently: true })!;
-const inked = (image: HTMLImageElement | HTMLCanvasElement) => { const g = sheetOf(image.width, image.height); g.drawImage(image, 0, 0); return bounds(g.getImageData(0, 0, image.width, image.height).data, image.width, 4, (a) => a > 30); };
+const inked = (image: HTMLImageElement | HTMLCanvasElement) => { let g = image instanceof HTMLCanvasElement ? image.getContext("2d") : null; if (!g) { g = sheetOf(image.width, image.height); g.drawImage(image, 0, 0); } return bounds(g.getImageData(0, 0, image.width, image.height).data, image.width, 4, (a) => a > 30); };
 /** Distance to the true edge between pixels, so long shallow curves have no steps. Soft edges are fine: only where they are half see-through counts. */
 function exact(data: Uint8ClampedArray) {
   const a = (x: number, y: number) => data[(Math.min(N - 1, Math.max(0, y)) * N + Math.min(N - 1, Math.max(0, x))) * 4 + 3]! / 255, field = new Float64Array(N * N).fill(1e9), nearest = new Int32Array(N * N), edge = new Float32Array(N * N * 4);
@@ -54,15 +56,13 @@ export function outline(svg: string, drawn?: HTMLCanvasElement, smooth = 0): Pro
   if (!job) asked.set(svg, (job = (async () => {
     const image = drawn ?? new Image(); if (image instanceof HTMLImageElement) { image.src = `data:image/svg+xml,${encodeURIComponent(svg.replace(/viewBox="0 0 ([\d.]+) ([\d.]+)"/, (all, w, h) => { const k = 512 / Math.max(+w, +h); return `width="${Math.round(+w * k)}" height="${Math.round(+h * k)}" ${all}`; }))}`;
     await image.decode(); }
-    const [x0, y0, x1, y1] = inked(image), w = x1 - x0, h = y1 - y0, fit = (N * 0.86) / Math.max(w, h), g = sheetOf(N, N);
-    g.imageSmoothingQuality = "high"; g.drawImage(image, x0, y0, w, h, (N - w * fit) / 2, (N - h * fit) / 2, w * fit, h * fit);
-    const { data } = g.getImageData(0, 0, N, N), out = new Float64Array(N * N), in_ = new Float64Array(N * N);
-    if (!smooth) { for (let i = 0; i < N * N; i++) { const a = data[i * 4 + 3]! / 255; out[i] = a <= 0 ? 1e9 : Math.max(0, 0.5 - a) ** 2; in_[i] = a >= 1 ? 1e9 : Math.max(0, a - 0.5) ** 2; }
-    spread(out); spread(in_); }
-    const distance = smooth ? exact(data) : Float32Array.from(out, (d, i) => (Math.sqrt(d) - Math.sqrt(in_[i]!)) * UNIT);
+    let distance: Float32Array, trim: Bounds;
+    if (smooth) { trim = inked(image); const [x0, y0, x1, y1] = trim, w = x1 - x0, h = y1 - y0, fit = (N * 0.86) / Math.max(w, h), g = sheetOf(N, N); g.imageSmoothingQuality = "high"; g.drawImage(image, x0, y0, w, h, (N - w * fit) / 2, (N - h * fit) / 2, w * fit, h * fit); distance = exact(g.getImageData(0, 0, N, N).data); }
+    else { const made = await measured(image, N); trim = made.trim; distance = made.distance; for (let i = 0; i < distance.length; i++) distance[i]! *= UNIT; }
+    const w = trim[2] - trim[0], h = trim[3] - trim[1], fit = (N * 0.86) / Math.max(w, h);
     for (let turn = 0; turn < smooth; turn++) for (const step of [1, N]) { const was = distance.slice(); for (let i = 2 * step; i < N * N - 2 * step; i++) distance[i] = (was[i - 2 * step]! + was[i + 2 * step]! + 4 * (was[i - step]! + was[i + step]!) + 6 * was[i]!) / 16; }
     const bw = (w * fit * UNIT) / 2, bh = (h * fit * UNIT) / 2;
-    cuts.set(svg, { distance, image, box: [-bw, -bh, bw, bh], bevel: Math.min(0.075, Math.max(0.018, -Math.min(...sample(distance)) * 0.9)) * 0.75, ink: [1, 1, 1], side: drawn ? Math.min(1024, Math.max(512, w, h)) : 512, bleed: smooth > 0 });
+    cuts.set(svg, { distance, image, box: [-bw, -bh, bw, bh], bevel: Math.min(0.075, Math.max(0.018, -Math.min(...sample(distance)) * 0.9)) * 0.75, ink: [1, 1, 1], trim, side: drawn ? Math.min(1024, Math.max(512, w, h)) : 512, bleed: smooth > 0 });
   })()));
   return job;
 }
@@ -223,13 +223,27 @@ export class Stage {
     if (out.color) g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, out.color, 0); else g.drawBuffers([g.NONE]);
     return out;
   }
-  protected use(name: string, vertex: string, fragment: () => string, values: Record<string, Value>) {
+  /** Starts a program. The graphics chip can finish it to the side, as long as nobody asks how it went. */
+  private program(name: string, vertex: string, fragment: () => string) {
     const g = this.g; let made = this.programs.get(name);
     if (!made) {
-      const p = g.createProgram()!;
-      for (const [type, source] of [[g.VERTEX_SHADER, vertex], [g.FRAGMENT_SHADER, fragment()]] as const) { const x = g.createShader(type)!; g.shaderSource(x, source); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS) && !g.isContextLost()) throw new Error(`${name}: ${g.getShaderInfoLog(x)}`); g.attachShader(p, x); }
+      const p = g.createProgram()!; for (const [type, source] of [[g.VERTEX_SHADER, vertex], [g.FRAGMENT_SHADER, fragment()]] as const) { const x = g.createShader(type)!; g.shaderSource(x, source); g.compileShader(x); g.attachShader(p, x); }
       g.linkProgram(p); this.programs.set(name, (made = { p, spots: new Map() }));
     }
+    return made;
+  }
+  /** Gets everything for drawing over a page ready, so the first picture comes without a wait. */
+  async warmUp() {
+    const g = this.g, side = g.getExtension("KHR_parallel_shader_compile"), made = [this.program("casts", BODY_V, () => BODY_F(false, true)), this.program("page", QUAD_V, () => PAGE_F), this.program("body quick over", BODY_V, () => BODY_F(false, false, true)), this.program("corners quick over", QUAD_V, () => AO_F(false, true)), this.program("clear", QUAD_V, () => CLEAR_F)];
+    while (side && !g.isContextLost() && !made.every(({ p }) => g.getProgramParameter(p, side.COMPLETION_STATUS_KHR))) await new Promise((next) => setTimeout(next, 16));
+    for (const { p } of made) if (!g.getProgramParameter(p, g.LINK_STATUS) && !g.isContextLost()) throw new Error(`moodmark: ${g.getProgramInfoLog(p) || (g.getAttachedShaders(p) ?? []).map((x) => g.getShaderInfoLog(x)).join("\n")}`);
+  }
+  /** Is this outline on the graphics chip? */
+  holds(svg: string, painted: boolean) { const skin = this.skins.get(svg); return !!skin && (!painted || !!skin.C); }
+  /** Moves an outline to the graphics chip ahead of time. False until its edge has been measured. */
+  load(svg: string, painted: boolean) { if (!cuts.has(svg)) return false; this.skin(svg, painted); return true; }
+  protected use(name: string, vertex: string, fragment: () => string, values: Record<string, Value>) {
+    const g = this.g, made = this.program(name, vertex, fragment);
     g.useProgram(made.p);
     let slot = 2; // 0 and 1 belong to the outline and its paint
     for (const [key, x] of Object.entries(values)) {
@@ -245,7 +259,7 @@ export class Stage {
     if (!skin) { g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true); this.skins.set(svg, (skin = { F: this.texture(N, N, g.R16F, g.RED, g.FLOAT, c.distance), used: 0 })); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false); }
     skin.used = this.drawn;
     if (painted && !skin.C) {
-      const [x0, y0, x1, y1] = inked(c.image), w = c.box[2] - c.box[0], h = c.box[3] - c.box[1], k = c.side / Math.max(w, h), p = sheetOf(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))), sx = p.canvas.width / (x1 - x0), sy = p.canvas.height / (y1 - y0);
+      const [x0, y0, x1, y1] = c.trim ?? inked(c.image), w = c.box[2] - c.box[0], h = c.box[3] - c.box[1], k = c.side / Math.max(w, h), p = sheetOf(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))), sx = p.canvas.width / (x1 - x0), sy = p.canvas.height / (y1 - y0);
       p.fillStyle = `rgb(${c.ink.map((v) => v * 255).join()})`; p.fillRect(0, 0, p.canvas.width, p.canvas.height); p.imageSmoothingQuality = "high";
       if (c.bleed) for (const d of [12, 24, 48]) { const t = sheetOf(d, d); t.imageSmoothingQuality = "high"; t.drawImage(c.image, x0, y0, x1 - x0, y1 - y0, 1, 1, d - 2, d - 2); for (let i = 0; i < 6; i++) p.drawImage(t.canvas, 0, 0, p.canvas.width, p.canvas.height); }
       p.drawImage(c.image, -x0 * sx, -y0 * sy, c.image.width * sx, c.image.height * sy);
@@ -258,12 +272,14 @@ export class Stage {
     const g = this.g, runs: [svg: string, from: number, count: number, painted: boolean][] = []; let n = 0;
     const total = list.reduce((sum, b) => sum + b.count, 0); if (this.room.length < total * SIZE) this.room = new Float32Array(total * SIZE);
     for (const { svg, data, balls, count } of list) {
-      const from = n; let painted = false;
+      const from = n; let painted = false, start = 0; // pieces in view that stand next to each other are copied in one go
+      const copy = (end: number) => { if (end > start) { this.room.set(data.subarray(start * SIZE, end * SIZE), n * SIZE); n += end - start; } start = end + 1; };
       for (let i = 0; i < count; i++) {
         const x = balls[i * 4]!, y = balls[i * 4 + 1]!, z = balls[i * 4 + 2]!, r = balls[i * 4 + 3]!, w = VP[3]! * x + VP[7]! * y + VP[11]! * z + VP[15]!;
-        if (w < -r || r < least * w || Math.abs(VP[0]! * x + VP[4]! * y + VP[8]! * z + VP[12]!) > w + r * mx || Math.abs(VP[1]! * x + VP[5]! * y + VP[9]! * z + VP[13]!) > w + r * my) continue;
-        const a = i * SIZE; if (!data[a + 23]) painted = true; this.room.set(data.subarray(a, a + SIZE), n++ * SIZE);
+        if (w < -r || r < least * w || Math.abs(VP[0]! * x + VP[4]! * y + VP[8]! * z + VP[12]!) > w + r * mx || Math.abs(VP[1]! * x + VP[5]! * y + VP[9]! * z + VP[13]!) > w + r * my) { copy(i); continue; }
+        if (!data[i * SIZE + 23]) painted = true;
       }
+      copy(count);
       if (n > from) runs.push([svg, from, n - from, painted]);
     }
     g.bindVertexArray(this.bodies); g.enable(g.CULL_FACE); g.cullFace(g.FRONT);
@@ -285,7 +301,7 @@ export class Stage {
   protected develop(_: Scene): void {}
   draw(world: World, W: number, H: number, fine: boolean) {
     const g = this.g, { shot, over, time } = world, sun = unit(world.sun), look = (fine ? "fine" : "quick") + (over ? " over" : "");
-    this.drawn++; for (const [svg, { F, C, used }] of this.skins) if (used < this.drawn - 600) { g.deleteTexture(F); if (C) g.deleteTexture(C); this.skins.delete(svg); }
+    this.drawn++; if (!over) for (const [svg, { F, C, used }] of this.skins) if (used < this.drawn - 600) { g.deleteTexture(F); if (C) g.deleteTexture(C); this.skins.delete(svg); }
     if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
     const map = fine ? 4096 : 2048, shadow = (this.shadow = this.sheet(this.shadow, map, map, false, true)), first = (this.first = this.sheet(this.first, W, H, true, true)), second = (this.second = this.sheet(this.second, W, H, true, false));
     const P = over?.P ?? lens(shot.fov, W / H), V = over?.V ?? view(shot.eye, shot.look, shot.roll), eye = over?.eye ?? shot.eye, VP = mul(P, V), half = world.reach;

@@ -1,9 +1,10 @@
+import { aside, type Kit } from "./aside.js";
+
 /** Texture cells per side. Distances are measured at twice this, then averaged down. */
 export const N = 384;
 const M = N * 2;
 /** World units covered by the texture. The shader uses the same number. */
 const SPAN = 2.5;
-const FAR = 1e9;
 const SVG = "http://www.w3.org/2000/svg";
 /** Parts more see-through than this are left out. */
 const FAINT = 0.12;
@@ -30,12 +31,12 @@ const pause = async () => {
   sliced = performance.now();
   if (!first) slice = Math.min(40, Math.max(9, (sliced - asked) * 0.8)); // slow frames leave room for more work in each
 };
-// One logo at a time, so they don't all crowd into the same frame. Newest first: it's the one someone just asked for.
+// Two logos at a time, so they don't all crowd into the same frame. Newest first: it's the one someone just asked for.
 const queue: (() => Promise<void>)[] = [];
-let shaping = false;
+let shaping = 0;
 
 // Squared distance to the nearest seed and that seed's index (Felzenszwalb). Seeds carry part-covered edges.
-async function nearest(seed: Float64Array): Promise<[Float64Array, Int32Array]> {
+async function nearest(seed: Float64Array, M: number, pause: Kit["pause"]): Promise<[Float64Array, Int32Array]> {
   const dist = new Float64Array(M * M), from = new Int32Array(M * M);
   const f = new Float64Array(M), v = new Int32Array(M), z = new Float64Array(M + 1);
   const envelope = () => {
@@ -65,7 +66,7 @@ async function nearest(seed: Float64Array): Promise<[Float64Array, Int32Array]> 
   return [dist, from];
 }
 
-async function blur(source: Float32Array, channels: number, sigma: number): Promise<Float32Array> {
+async function blur(source: Float32Array, channels: number, sigma: number, N: number, pause: Kit["pause"]): Promise<Float32Array> {
   const r = Math.ceil(sigma * 2.5), last = N - 1;
   const kernel = Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-((i - r) ** 2) / (2 * sigma * sigma)));
   const total = kernel.reduce((a, b) => a + b);
@@ -85,6 +86,48 @@ async function blur(source: Float32Array, channels: number, sigma: number): Prom
   }
   return input;
 }
+
+/** The heavy part: from a flat drawing's pixels to how far everything is from its edge, and in what color. */
+async function solidify(kit: Kit & { nearest: typeof nearest; blur: typeof blur }, pixels: Uint8ClampedArray, peak: number, M: number, unit: number, faint: number) {
+  const N = M / 2, { pause } = kit;
+  // See-through parts become solid, in the tint they'd have on white. Edges are see-through too, but never flat.
+  const alpha = (i: number) => pixels[i * 4 + 3] / peak, flat = (i: number) => { const a = alpha(i); return a > faint && [4, -4, 4 * M, -4 * M].every((step) => Math.abs(alpha(i + step) - a) < 0.03); };
+  let veiled = 0;
+  for (let i = 0; i < M * M; i++) if (alpha(i) < 0.92 && flat(i)) veiled++;
+  const lift = veiled > 200 ? 0.5 / faint : 1, tint = (i: number) => (lift > 1 || peak < 235 ? pixels[i * 4 + 3] / 255 : 1);
+
+  await pause();
+  const outside = new Float64Array(M * M), inside = new Float64Array(M * M), solid = new Float64Array(M * M);
+  for (let i = 0; i < M * M; i++) {
+    const a = Math.min(1, alpha(i) * lift);
+    outside[i] = a <= 0 ? 1e9 : Math.max(0, 0.5 - a) ** 2;
+    inside[i] = a >= 1 ? 1e9 : Math.max(0, a - 0.5) ** 2;
+    solid[i] = alpha(i) > 0.92 || (lift > 1 && flat(i)) ? 0 : 1e9;
+  }
+  const [toLogo] = await kit.nearest(outside, M, pause), [toGap] = await kit.nearest(inside, M, pause), [, source] = await kit.nearest(solid.includes(0) ? solid : outside, M, pause);
+
+  let distance: Float32Array = new Float32Array(N * N), color3: Float32Array = new Float32Array(N * N * 3), thick = 0;
+  for (let i = 0; i < M * M; i++) {
+    const d = (Math.sqrt(toLogo[i]) - Math.sqrt(toGap[i])) * unit, o = ((i / M) >> 1) * N + ((i % M) >> 1);
+    distance[o] += d / 4;
+    thick = Math.max(thick, -d);
+    for (let c = 0; c < 3; c++) color3[o * 3 + c] += (255 - (255 - pixels[source[i] * 4 + c]) * tint(source[i])) / 4;
+  }
+  await pause();
+  const grow = Math.max(0, 0.024 - thick); // hairlines get enough body to catch light
+  distance = await kit.blur(distance.map((d) => d - grow), 1, 1.6, N, pause);
+  color3 = await kit.blur(color3, 3, 1.1, N, pause);
+
+  // The average of the most common color, so a face or a pattern never ends up on the tick.
+  const bins = new Map<number, [count: number, r: number, g: number, b: number]>();
+  for (let i = 0; i < N * N; i++) if (distance[i] < 0) {
+    const [r, g, b] = color3.subarray(i * 3, i * 3 + 3), key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5), bin = bins.get(key) ?? [0, 0, 0, 0];
+    bins.set(key, [bin[0] + 1, bin[1] + r, bin[2] + g, bin[3] + b]);
+  }
+  const [count, ...sums] = [...bins.values()].reduce((a, b) => (b[0] > a[0] ? b : a), [1, 128, 128, 128]);
+  return { distance, color: Uint8Array.from(color3, (v) => Math.min(255, v)), ink: sums.map((sum) => Math.min(1, sum / count / 255)) as Shape["ink"], thick };
+}
+const solid = aside(solidify, { nearest, blur }, pause);
 
 // Strict first, then the way web pages read SVG, which forgives missing namespaces, HTML entities and stray text.
 function parse(text: string): SVGSVGElement {
@@ -123,9 +166,9 @@ async function rasterize(root: SVGSVGElement, box: Box): Promise<HTMLImageElemen
 
 export async function readShape(svg: string, color: string): Promise<Shape> {
   const shape = new Promise<Shape>((done, fail) => queue.push(() => shapeOf(svg, color).then(done, fail)));
-  if (!shaping) {
-    shaping = true;
-    void (async () => { for (let job; (job = queue.pop()); first = false) await job(); shaping = false; })();
+  if (shaping < 2) {
+    shaping++;
+    void (async () => { for (let job; (job = queue.pop()); first = false) await job(); shaping--; })();
   }
   return shape;
 }
@@ -159,46 +202,10 @@ async function shapeOf(svg: string, color: string): Promise<Shape> {
   await pause();
   const pixels = g.getImageData(0, 0, M, M).data;
 
-  // See-through parts become solid, in the tint they'd have on white. Edges are see-through too, but never flat.
-  const alpha = (i: number) => pixels[i * 4 + 3] / peak, flat = (i: number) => { const a = alpha(i); return a > FAINT && [4, -4, 4 * M, -4 * M].every((step) => Math.abs(alpha(i + step) - a) < 0.03); };
-  let veiled = 0;
-  for (let i = 0; i < M * M; i++) if (alpha(i) < 0.92 && flat(i)) veiled++;
-  const lift = veiled > 200 ? 0.5 / FAINT : 1, tint = (i: number) => (lift > 1 || peak < 235 ? pixels[i * 4 + 3] / 255 : 1);
-
-  await pause();
-  const outside = new Float64Array(M * M), inside = new Float64Array(M * M), solid = new Float64Array(M * M);
-  for (let i = 0; i < M * M; i++) {
-    const a = Math.min(1, alpha(i) * lift);
-    outside[i] = a <= 0 ? FAR : Math.max(0, 0.5 - a) ** 2;
-    inside[i] = a >= 1 ? FAR : Math.max(0, a - 0.5) ** 2;
-    solid[i] = alpha(i) > 0.92 || (lift > 1 && flat(i)) ? 0 : FAR;
-  }
-  const [toLogo] = await nearest(outside), [toGap] = await nearest(inside), [, source] = await nearest(solid.includes(0) ? solid : outside);
-
-  let distance: Float32Array = new Float32Array(N * N), color3: Float32Array = new Float32Array(N * N * 3), thick = 0;
-  for (let i = 0; i < M * M; i++) {
-    const d = (Math.sqrt(toLogo[i]) - Math.sqrt(toGap[i])) * unit, o = ((i / M) >> 1) * N + ((i % M) >> 1);
-    distance[o] += d / 4;
-    thick = Math.max(thick, -d);
-    for (let c = 0; c < 3; c++) color3[o * 3 + c] += (255 - (255 - pixels[source[i] * 4 + c]) * tint(source[i])) / 4;
-  }
-  await pause();
-  const grow = Math.max(0, 0.024 - thick); // hairlines get enough body to catch light
-  distance = await blur(distance.map((d) => d - grow), 1, 1.6);
-  color3 = await blur(color3, 3, 1.1);
-
-  // The average of the most common color, so a face or a pattern never ends up on the tick.
-  const bins = new Map<number, [count: number, r: number, g: number, b: number]>();
-  for (let i = 0; i < N * N; i++) if (distance[i] < 0) {
-    const [r, g, b] = color3.subarray(i * 3, i * 3 + 3), key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5), bin = bins.get(key) ?? [0, 0, 0, 0];
-    bins.set(key, [bin[0] + 1, bin[1] + r, bin[2] + g, bin[3] + b]);
-  }
-  const [count, ...sums] = [...bins.values()].reduce((a, b) => (b[0] > a[0] ? b : a), [1, 128, 128, 128]);
-
+  const { distance, color: paint, ink, thick } = await solid(pixels, peak, M, unit, FAINT);
   const tall = Math.max(0.2, h * fit * unit * 0.6);
   return {
-    image, distance, color: Uint8Array.from(color3, (v) => Math.min(255, v)), wide,
-    ink: sums.map((sum) => Math.min(1, sum / count / 255)) as Shape["ink"],
+    image, distance, color: paint, wide, ink,
     depth: Math.min(0.2, 0.055 + thick * 0.75),
     form: [Math.min(0.9, Math.max(0.6, w * fit * unit * 0.4)), wide ? tall : 0.6, wide ? tall : 0.6, Math.min(0.075, Math.max(0.018, thick * 0.9))],
   };

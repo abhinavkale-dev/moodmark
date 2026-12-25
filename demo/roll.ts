@@ -8,7 +8,7 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k, clamp = (v: nu
 const spring = (a: number) => (a <= 0 ? 0 : 1 - exp(-a * 7) * cos(a * 12));
 const LENS = 1300, TILT = 0.86, SPIN = -0.2;
 
-interface Item extends Flat { hit: number; /** When the roller got off it. */ up: number; kids: Item[] }
+interface Item extends Flat { hit: number; /** When the roller got off it. */ up: number; kids: Item[]; /** Its flat self is hidden. */ away?: boolean }
 type Spot = [x: number, y: number, heading: number];
 /** Row by row down the page, like mowing a lawn. Pixels, one spot every `STEP`. */
 const STEP = 6;
@@ -33,7 +33,7 @@ let ride: Ride | undefined;
 /** Drives a steamroller over this page. Every letter, icon and button it passes turns solid. */
 export async function roll({ onEnd }: { onEnd?: () => void } = {}): Promise<Ride> {
   ride?.flatten();
-  const root = document.documentElement, body = document.body, still = matchMedia("(prefers-reduced-motion: reduce)").matches, kept = [root.getAttribute("style"), body.getAttribute("style")] as const, stage = new Stage(), { canvas } = stage;
+  const root = document.documentElement, body = document.body, still = matchMedia("(prefers-reduced-motion: reduce)").matches, kept = [root.getAttribute("style"), body.getAttribute("style")] as const, /** Phones zoom out to fit a tilted page, which would push the buttons off screen. */ zoom = document.querySelector<HTMLMetaElement>("meta[name=viewport]"), fit = zoom?.content ?? "", stage = new Stage(), { canvas } = stage;
   const bar = document.createElement("div"), says = document.createElement("span"), button = document.createElement("button"), off = new AbortController(), { signal } = off; let over = false, restore = () => {}, frame = 0;
   // Playing videos would halve the frame rate, so they wait for the ride to end.
   const paused = new Set<HTMLVideoElement>(), hold = (video: HTMLVideoElement) => { paused.add(video); video.pause(); }, resume = () => { paused.forEach((video) => void video.play().catch(() => {})); paused.clear(); };
@@ -42,7 +42,8 @@ export async function roll({ onEnd }: { onEnd?: () => void } = {}): Promise<Ride
   canvas.setAttribute("aria-hidden", "true"); canvas.setAttribute("style", "position:absolute;left:0;top:0;pointer-events:none;z-index:2147483646");
   says.textContent = "Getting ready"; button.textContent = "Cancel"; bar.append(says, button); root.append(bar);
   const put = (el: HTMLElement, style: string | null) => (style === null ? el.removeAttribute("style") : el.setAttribute("style", style));
-  const mine: Ride = { flatten() { if (over) return; over = true; ride = undefined; cancelAnimationFrame(frame); off.abort(); restore(); resume(); put(root, kept[0]); put(body, kept[1]); canvas.remove(); bar.remove(); stage.free(); onEnd?.(); }, stop() { if (mode !== "rest") mode = "settle"; } };
+  const level = () => { put(root, kept[0]); put(body, kept[1]); if (zoom) zoom.content = fit; };
+  const mine: Ride = { flatten() { if (over) return; over = true; ride = undefined; cancelAnimationFrame(frame); off.abort(); restore(); resume(); level(); canvas.remove(); bar.remove(); stage.free(); onEnd?.(); }, stop() { if (mode !== "rest") mode = "settle"; } };
   ride = mine; button.onclick = () => mine.flatten();
   let mode: "drive" | "steer" | "leave" | "settle" | "rest" = "drive";
   try {
@@ -51,15 +52,21 @@ export async function roll({ onEnd }: { onEnd?: () => void } = {}): Promise<Ride
     let wide = root.clientWidth, high = innerHeight; const unit = clamp(wide / 15, 25, 46), tall = root.scrollHeight, found = await collect(min(tall, 9000)); restore = found.restore; if (over) { restore(); return mine; }
     const items: Item[] = found.flats.map((f) => ({ ...f, hit: Infinity, up: Infinity, kids: [] })), by = new Map(found.flats.map((f, i) => [f, items[i]!])); items.forEach((item) => { const on = item.on && by.get(item.on); item.on = on; on?.kids.push(item); });
     if (!items.length) throw new Error("There’s nothing on this page that can turn solid.");
-    await shapeAll([...steamroller([0, 0], 0, 0, 0, 0).flatMap((p) => (p.svg ? { svg: p.svg, drawn: drawn(p.svg) } : [])), ...items], (part) => { says.textContent = `Getting ready, ${round(part * 100)}%`; }); if (over) return mine;
+// The first letters are enough to start. The rest are shaped on the way, in the order it meets them.
+    const inOrder = [...items].sort((a, b) => a.y - b.y), soon = still ? items.length : 30, first = [...steamroller([0, 0], 0, 0, 0, 0).flatMap((p) => (p.svg ? { svg: p.svg, drawn: drawn(p.svg) } : [])), ...inOrder.slice(0, soon)];
+    await Promise.all([stage.warmUp(), shapeAll(first, () => over, (part) => { says.textContent = `Getting ready, ${round(part * 100)}%`; })]); if (over) return mine;
+    first.forEach(({ svg }, i) => stage.load(svg, i >= first.length - soon && !(first[i] as Item).color)); void shapeAll(inOrder.slice(soon), () => over);
+    const coming = [...new Map(inOrder.map((item) => [item.svg + !item.color, item])).values()];
     canvas.style.width = "100%"; root.append(canvas);
 
     const path = route(items.filter((i) => !i.on), unit, wide), hurry = clamp((path.length * STEP) / unit / 20 / 26, 1, 1.7), home = body.getBoundingClientRect(), hx = home.x + scrollX, hy = home.y + scrollY, end = { x: hx, y: hy };
-    let clock = 0, last = 0, gone = 0, speed = 0, spot: Spot = [...path[0]!], heading = 0, tilt = 0, back = 0, dirty = true, side = 2560, slow = 0, since = 0, live = items; const cam = { x: wide / 2, y: scrollY + high / 2 }, began = scrollY, keys = new Set<string>(), puffs: { x: number; y: number; at: number; n: number }[] = [], bits: { x: number; y: number; at: number; n: number; color: string }[] = [];
-    const press = (item: Item, at: number) => { if (item.hit <= at) return; item.hit = at; item.hide(); item.kids.forEach((kid) => press(kid, at)); }, lift = (item: Item, at: number) => { if (item.up < Infinity) return; item.up = at; if (!item.on && bits.length < 90) for (let n = 0; n < (item.w > 40 ? 6 : 1); n++) bits.push({ x: item.x + item.w / 2, y: item.y + item.h / 2, at, n: bits.length + n * 7 + item.x, color: item.color ?? ["#f2452c", "#ffbf2e", "#11a08f"][n % 3]! }); item.kids.forEach((kid) => lift(kid, at)); };
-    if (still) { items.forEach((item) => { press(item, 0); item.up = -9; }); mode = "rest"; } else { document.querySelectorAll("video").forEach((video) => { if (!video.paused) hold(video); }); addEventListener("play", (e) => { if (mode !== "rest") hold(e.target as HTMLVideoElement); }, { signal, capture: true }); root.style.overflow = "hidden"; button.textContent = "Stop"; button.onclick = () => mine.stop(); }
+    let clock = 0, last = 0, gone = 0, speed = 0, spot: Spot = [...path[0]!], heading = 0, tilt = 0, back = 0, dirty = true, side = navigator.hardwareConcurrency > 4 ? 2560 : 1600, scrolled = -1e4, quick = false, slow = 0, since = 0, live = items; const cam = { x: wide / 2, y: scrollY + high / 2 }, began = scrollY, keys = new Set<string>(), puffs: { x: number; y: number; at: number; n: number }[] = [], bits: { x: number; y: number; at: number; n: number; color: string }[] = [];
+    /** An item stays flat until its solid self can be drawn. */
+    const swap = (item: Item) => { if (!item.away && stage.holds(item.svg, !item.color)) { item.away = true; item.hide(); } return item.away; };
+    const press = (item: Item, at: number) => { if (item.hit <= at) return; item.hit = at; swap(item); item.kids.forEach((kid) => press(kid, at)); }, lift = (item: Item, at: number) => { if (item.up < Infinity) return; item.up = at; if (!item.on && bits.length < 90) for (let n = 0; n < (item.w > 40 ? 6 : 1); n++) bits.push({ x: item.x + item.w / 2, y: item.y + item.h / 2, at, n: bits.length + n * 7 + item.x, color: item.color ?? ["#f2452c", "#ffbf2e", "#11a08f"][n % 3]! }); item.kids.forEach((kid) => lift(kid, at)); };
+    if (still) { items.forEach((item) => { press(item, 0); item.up = -9; }); mode = "rest"; } else { document.querySelectorAll("video").forEach((video) => { if (!video.paused) hold(video); }); addEventListener("play", (e) => { if (mode !== "rest") hold(e.target as HTMLVideoElement); }, { signal, capture: true }); root.style.overflow = "hidden"; if (zoom) zoom.content = `${fit}, minimum-scale=1`; button.textContent = "Stop"; button.onclick = () => mine.stop(); }
     const tell = () => { says.textContent = mode === "rest" ? "Your page is solid" : matchMedia("(pointer:coarse)").matches ? "Hold to steer" : mode === "steer" ? "You’re driving" : "Arrow keys to drive"; }; tell();
-    const rest = () => { mode = "rest"; resume(); put(root, kept[0]); put(body, kept[1]); button.textContent = "Make it flat"; button.onclick = () => mine.flatten(); tell(); }; if (still) rest();
+    const rest = () => { mode = "rest"; resume(); level(); button.textContent = "Make it flat"; button.onclick = () => mine.flatten(); tell(); }; if (still) rest();
 
     /** The page's place in space. The same matrix moves the real page and the camera, so they always agree. */
     const place = () => new DOMMatrix().translate(0, 0, -back).rotateAxisAngle(1, 0, 0, (tilt * TILT * 180) / PI).rotateAxisAngle(0, 0, 1, (tilt * SPIN * 180) / PI).translate(-cam.x, -cam.y);
@@ -98,7 +105,7 @@ export async function roll({ onEnd }: { onEnd?: () => void } = {}): Promise<Ride
       const out: Piece[] = [], reach = high * 1.7 + back * 2, hop = (a: number, thick: number) => (a > 0 && a < 0.42 ? sin((a / 0.42) * PI) * (14 + thick * 0.9) : 0), h = (item: Item): number => { const on = item.on as Item | undefined; return on ? h(on) + on.thick * spring(clock - on.up) : hop(clock - item.up, item.thick); };
       const covers = found.pins.filter((pin) => mode === "rest" && pin.covers).map((pin) => ({ pin, b: pin.el.getBoundingClientRect() }));
       for (const item of live) {
-        const top = item.y + (item.pin?.off ?? 0); if (item.hit === Infinity || abs(top - cam.y) > reach) continue;
+        const top = item.y + (item.pin?.off ?? 0); if (item.hit === Infinity || !swap(item) || abs(top - cam.y) > reach) continue;
         if (covers.some(({ pin, b }) => pin !== item.pin && item.x + item.w / 2 > b.x && item.x + item.w / 2 < b.right && top + item.h / 2 - scrollY > b.y && top + item.h / 2 - scrollY < b.bottom)) continue; // under a pinned bar
         const a = clock - item.up, k = spring(a), thick = max(0.6, item.thick * k), lie = -PI / 2 + item.stand * tilt * 1.1 * k, ct = cos(lie), st = sin(lie), half = item.h / 2, base = h(item);
         out.push({ svg: item.svg, color: item.color, tall: item.h / unit, thick: thick / unit, hub: true, tip: lie, at: [(item.x + item.w / 2) / unit, (base + ct * half - st * (thick / 2)) / unit, (top + item.h + st * half + ct * (thick / 2)) / unit] });
@@ -109,16 +116,19 @@ export async function roll({ onEnd }: { onEnd?: () => void } = {}): Promise<Ride
       return out;
     };
     const draw = (ms: number) => {
-      frame = requestAnimationFrame(draw); const dt = min(0.05, (ms - (last || ms)) / 1000), busy = mode !== "rest"; if (busy && last) slow = ms - last > 26 ? slow + 1 : max(0, slow - 0.5); last = ms; if (slow > 14 && side > 1400) { side *= 0.8; slow = 0; }
-      if (busy) { clock += dt; move(dt); look(dt); } if (!busy && !dirty) return; dirty = false;
+      frame = requestAnimationFrame(draw); const dt = min(0.05, (ms - (last || ms)) / 1000), busy = mode !== "rest", was = quick; quick = busy || ms - scrolled < 180; if (was && !quick && side < 2560) dirty = true; // sharp again once it holds still
+      if (quick && last) slow = ms - last > 26 ? slow + 1 : max(0, slow - 0.5); last = ms; if (slow > 8 && side > 1100) { side *= 0.8; slow = 0; }
+      if (busy) { clock += dt; move(dt); look(dt); } if (!busy && !dirty) return; dirty = coming.length > 0;
       if (mode === "rest") { cam.x = scrollX + wide / 2; cam.y = scrollY + high / 2; if (!still) clock = max(clock, 1e4); for (const pin of found.pins) pin.off = pin.el.getBoundingClientRect().y + scrollY - pin.y; }
+      // One or two a frame, ahead of time, so nothing waits when it turns solid.
+      for (const t = performance.now(); coming.length && performance.now() - t < 2; ) { const next = coming.findIndex((item) => stage.load(item.svg, !item.color)); if (next < 0) break; coming.splice(next, 1); }
       const page = place();
       if (mode !== "rest") { body.style.transformOrigin = "0 0"; body.style.transform = new DOMMatrix().translate(scrollX + wide / 2 - end.x, scrollY + high / 2 - end.y).multiply(new DOMMatrix(`perspective(${LENS}px)`)).multiply(page).translate(end.x, end.y).toString(); }
       canvas.style.transform = `translate(${scrollX}px,${scrollY}px)`;
-      const k = min(devicePixelRatio, (busy ? side : 2560) / max(wide, high)), world: World = { over: camera(page), time: clock, reach: 24 + back / unit / 3, sky: ["#e6f0ff", "#ffffff"], ground: "#e6e9f0", sun: [-0.5, 1, 0.42], warm: "#fffaf2", fog: 0, fixed: NONE, pieces: pieces(), shot: { eye: [0, 0, 0], look: [0, 0, 0], fov: 1, focus: [cam.x / unit, 0, cam.y / unit], blur: 0 } };
+      const k = min(devicePixelRatio, (quick ? side : 2560) / max(wide, high)), world: World = { over: camera(page), time: clock, reach: 24 + back / unit / 3, sky: ["#e6f0ff", "#ffffff"], ground: "#e6e9f0", sun: [-0.5, 1, 0.42], warm: "#fffaf2", fog: 0, fixed: NONE, pieces: pieces(), shot: { eye: [0, 0, 0], look: [0, 0, 0], fov: 1, focus: [cam.x / unit, 0, cam.y / unit], blur: 0 } };
       stage.draw(world, round(wide * k), round(high * k), false); if (stage.lost) mine.flatten();
     };
-    addEventListener("scroll", () => { dirty = true; }, { signal, passive: true });
+    addEventListener("scroll", () => { dirty = true; scrolled = performance.now(); }, { signal, passive: true });
     addEventListener("resize", () => { if (root.clientWidth !== wide) mine.flatten(); else { high = innerHeight; dirty = true; } }, { signal });
     new MutationObserver((_, watch) => { if (over) { watch.disconnect(); return; } const next = live.filter((item) => !item.isGone()); if (next.length < live.length) { live = next; dirty = true; } }).observe(body, { subtree: true, childList: true, characterData: true });
     const take = () => { if (mode === "drive") { mode = "steer"; tell(); } return mode === "steer"; };

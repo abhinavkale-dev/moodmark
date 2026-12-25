@@ -69,7 +69,9 @@ export async function collect(limit: number): Promise<{ flats: Flat[]; pins: Pin
     if (node instanceof Text) return node.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
     const el = node as Element, style = getComputedStyle(el); if (style.position === "fixed" && el.checkVisibility()) hold(el, color(style.backgroundColor).alpha); return el.matches(SKIP) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || style.position === "fixed" || el.parentElement?.closest("svg") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
   });
+  let since = performance.now();
   for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    if (performance.now() - since > 8) { await new Promise(requestAnimationFrame); since = performance.now(); }
     if (node instanceof Text) {
       const parent = node.parentElement!; if (parent.closest("svg")) continue;
       const style = getComputedStyle(parent), size = parseFloat(style.fontSize), ink = color(style.color), on = under(parent), text = node, words = node.data; if (ink.alpha < 0.3 || !marks) continue;
@@ -114,7 +116,8 @@ export async function collect(limit: number): Promise<{ flats: Flat[]; pins: Pin
 }
 
 /** Reads the outline of everything before the drive, a little at a time so the page keeps moving. */
-export async function shapeAll(shapes: Pick<Flat, "svg" | "drawn">[], onProgress: (part: number) => void) {
-  const all = [...new Map(shapes.map(({ svg, drawn }) => [svg, drawn]))];
-  for (let i = 0; i < all.length; i += 4) { await Promise.all(all.slice(i, i + 4).map(([svg, drawn]) => outline(svg, drawn))); onProgress(Math.min(1, (i + 4) / all.length)); await new Promise((next) => setTimeout(next)); }
+export async function shapeAll(shapes: Pick<Flat, "svg" | "drawn">[], left: () => boolean, onProgress?: (part: number) => void) {
+  const all = [...new Map(shapes.map(({ svg, drawn }) => [svg, drawn]))], jobs: Promise<void>[] = []; let done = 0, since = performance.now();
+  for (const [svg, drawn] of all) { if (left()) return; jobs.push(outline(svg, drawn).then(() => onProgress?.(++done / all.length))); if (performance.now() - since > 5) { await new Promise(requestAnimationFrame); since = performance.now(); } }
+  await Promise.all(jobs);
 }

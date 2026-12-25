@@ -2,6 +2,7 @@
 import { traffic, type Ride } from "./traffic";
 import { FERN, MISO } from "../characters";
 import { at, ball, block, box, can, figure, icon, moving, put, rounded, sign, slab } from "./kit";
+import { breathe } from "../../src/worlds/shapes";
 
 let seed = 7; export const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 export const pick = <A,>(all: readonly A[]) => all[Math.floor(rnd() * all.length)]!; export const span = (a: number, b: number) => a + rnd() * (b - a);
@@ -101,7 +102,7 @@ function crowd() { const stand = (x: number, z: number, i: number) => at(x, PAD 
 // ---- the plan ----------------------------------------------------------------
 const COLS = [-125, -94, -63, -31, 0, 31, 63, 94, 125], ROWS = [-137, -106, -75, -44, 44, 75, 106, 137], B = 24;
 const WHERE: Record<string, string> = { "-31,44": "shop", "0,44": "cafe", "31,44": "rocket", "63,13.75": "frog", "63,-13.75": "robots", "-31,-44": "cloud", "0,-44": "crown", "31,-44": "cinema", "-63,13.75": "gifts", "-63,-13.75": "clock", "63,44": "bank", "63,-44": "music", "-63,44": "phone", "-63,-44": "charts", "0,75": "hospital", "31,75": "books", "-31,75": "post", "94,13.75": "vault", "94,-13.75": "bulbs", "-94,-13.75": "fire", "-94,13.75": "boxes", "94,-44": "cats", "63,75": "arena", "-31,-75": "target", "0,-75": "globe", "-63,-75": "police", "31,-75": "chat", "-94,-44": "arena", "-94,44": "police", "-63,75": "cats" };
-export function city(): { step(): void; mix(k: number): void } {
+export async function city(): Promise<{ step(): void; mix(k: number): void }> {
   let k = 1;
   box(0, -0.5, 0, 420, 0.5, 420, ROAD, { rough: 0.95 });
   // The word's own block, with the road curving around it.
@@ -112,6 +113,7 @@ export function city(): { step(): void; mix(k: number): void } {
   const more = (x: number, z: number) => Math.abs(x - z) * 0.707 < 128 && Math.abs(x + z) * 0.375 < 84;
   const spots: [number, number, number, number][] = []; for (const x of COLS) { for (const z of ROWS) spots.push([x, z, B, B]); if (Math.abs(x) > 40) for (const z of [-13.75, 13.75]) spots.push([x, z, B, 20.5]); }
   for (const [x, z, w, d] of spots) {
+    await breathe();
     const build = () => { const place = WHERE[`${x},${z}`]; pad(x, z, w, d, place && !["rocket", "arena"].includes(place) && rnd() < 0.35 ? "#bdb8aa" : LAWN); edge(x, z, w, d);
     if (place) { at(x, PAD + 0.12, z - 0.6, PLACES[place]!, 0, ["phone", "charts", "boxes", "hospital", "cinema", "cloud"].includes(place) ? 0.93 : d < 22 ? 0.97 : 1.02); return; }
     const kind = rnd(), wall = pick(["#d8d0bf", "#a86f55", "#c7ccd1", "#8c98a4", "#e6ddca", "#b98c6a", "#6f7c8b", "#cfc3ad"]);

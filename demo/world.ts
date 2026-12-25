@@ -38,7 +38,7 @@ class Outdoors extends Stage {
   protected override scenery({ world, light, VP, fine, look, shade }: Scene) {
     const { g } = this, { land: l, time } = world as World; if (!l) throw new Error("A world needs land, or a page to lie over.");
     let lt = this.lands.get(l.paint);
-    if (!lt) { const w = 1280, h = 768, v = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) v[j * w + i] = l.height(l.x + ((i + 0.5) / w) * l.w, l.z + ((j + 0.5) / h) * l.d); this.lands.set(l.paint, (lt = { map: this.texture(0, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, l.paint), hill: this.texture(w, h, g.R16F, g.RED, g.FLOAT, v) })); }
+    if (!lt) { const w = 640, h = 384, v = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) v[j * w + i] = l.height(l.x + ((i + 0.5) / w) * l.w, l.z + ((j + 0.5) / h) * l.d); this.lands.set(l.paint, (lt = { map: this.texture(0, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, l.paint), hill: this.texture(w, h, g.R16F, g.RED, g.FLOAT, v) })); }
     this.use(`ground ${look}`, QUAD_V, () => GROUND_F(fine), { ...light, VP, VI: invert(VP), area: [l.x, l.z, l.w, l.d], water: l.water, time, map_: lt.map, hill: lt.hill, shade }); g.bindVertexArray(this.none); g.drawArrays(g.TRIANGLES, 0, 3);
   }
   protected override develop({ world: { shot }, W, H, fine, look, first, second }: Scene) { this.use(`lens ${look}`, QUAD_V, () => LENS_F(fine), { D: first.depth!, C: second.color!, opt: [dot(sub(shot.focus, shot.eye), unit(sub(shot.look, shot.eye))), shot.blur, NEAR, FAR], size: [W, H] }); }

@@ -48,9 +48,10 @@ export function icon(canvas: HTMLCanvasElement, name: IconName, options: IconOpt
     if (canvas.width !== side || canvas.height !== side) canvas.width = canvas.height = side; else paper.clearRect(0, 0, side, side);
     s.copy(paper, fine, side); drawn = true; done();
   };
-  const settle = () => { if (moving.has(step)) return; try { if (!drawn && !shared().prepare(drawing)) { fresh.unshift(settle); return; } paint(canvas.clientWidth * devicePixelRatio < 160 ? 5 : 3); } catch (why) { fail(why); } };
+  const settle = () => { if (moving.has(step)) return; try { const soon = shared().prepare(drawing); if (soon) { soon.then(() => { if (!signal.aborted) queue(); }, fail); return; } paint(canvas.clientWidth * devicePixelRatio < 160 ? 5 : 3); } catch (why) { fail(why); } };
   const queue = () => { const line = drawn ? waiting : fresh; if (!line.includes(settle)) line.push(settle); wake(); };
   function step(now: number) {
+    if (shared().prepare(drawing)) { moving.delete(step); poses = still; queue(); return; } // the graphics chip dropped everything
     if (from < 0) from = now; const t = (now - from) / 1000, part = Math.min(detail, Math.sqrt(3 / Math.max(3, moving.size)));
     if (t >= drawing.seconds || !seen) { moving.delete(step); poses = still; paint(1, part); queue(); return; }
     poses = drawing.move(t); const fade = Math.max(0, 1 - t / 0.22) ** 3;
@@ -66,11 +67,11 @@ export function icon(canvas: HTMLCanvasElement, name: IconName, options: IconOpt
       from = -1; moving.add(step); wake();
     },
     color(color) { colors = palette(drawing.colors, color); if (drawn && !moving.has(step)) queue(); },
-    async picture(side = 1024) { const s = shared(), sheet = document.createElement("canvas"); s.draw(drawing, still, colors, side, 4, shadow); sheet.width = sheet.height = side; s.copy(sheet.getContext("2d")!, side); return new Promise((yes, no) => sheet.toBlob((b) => (b ? yes(b) : no(new Error("moodmark: the browser couldn't save this picture."))), "image/png")); },
+    async picture(side = 1024) { const s = shared(), sheet = document.createElement("canvas"); await s.prepare(drawing); s.draw(drawing, still, colors, side, 4, shadow); sheet.width = sheet.height = side; s.copy(sheet.getContext("2d")!, side); return new Promise((yes, no) => sheet.toBlob((b) => (b ? yes(b) : no(new Error("moodmark: the browser couldn't save this picture."))), "image/png")); },
     destroy() { off.abort(); moving.delete(step); for (const line of [fresh, waiting]) { const at = line.indexOf(settle); if (at >= 0) line.splice(at, 1); } sized.disconnect(); near.disconnect(); },
   };
   const sized = new ResizeObserver(() => { if (seen && !moving.has(step)) queue(); }); sized.observe(canvas);
-  const near = new IntersectionObserver(([e]) => { seen = e!.isIntersecting; if (seen && !drawn) queue(); }, { rootMargin: "200px" }); near.observe(canvas);
+  const near = new IntersectionObserver(([e]) => { seen = e!.isIntersecting; if (seen && !drawn) queue(); }, { rootMargin: "600px" }); near.observe(canvas);
   if (options.hover !== false) {
     const around = canvas.closest("a,button,label,[role=button]") ?? canvas, start = () => { if (!moving.has(step)) me.play(); };
     around.addEventListener("pointerenter", start, { signal }); around.addEventListener("focus", () => { if (around.matches(":focus-visible")) start(); }, { signal });

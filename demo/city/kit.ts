@@ -79,10 +79,12 @@ export function sign(text: string, x: number, y: number, z: number, h: number, b
 const W = new T.Matrix4(), GONE = /^slab[LF]:/;
 /** Something built: `still` never moves, `live` does. */
 export interface Batch { still: T.Group; live: T.Group; pose(t: number): void; drop(): void }
+/** Gathers what `build` draws, and lets the page draw in between. Nothing else may build meanwhile. */
+export async function gatherSlowly(build: () => Promise<void>) { const was = [lots, movers, boards] as const; lots = new Map(); movers = []; boards = []; await build(); const mine = { lots, movers, boards }; [lots, movers, boards] = was; return mine; }
 /** Builds with everything `build` draws. Materials are the caller's, one per roughness. */
-export function batch(build: () => void, material: (rough: number, glow: boolean, moves: boolean) => T.Material): Batch {
+export function batch(build: (() => void) | Awaited<ReturnType<typeof gatherSlowly>>, material: (rough: number, glow: boolean, moves: boolean) => T.Material): Batch {
   const was = [lots, movers, boards] as const, still = new T.Group(), live = new T.Group(), alive: { mesh: T.InstancedMesh; m: T.Matrix4[]; o: number[] }[] = [], used: string[] = [];
-  lots = new Map(); movers = []; boards = []; build(); const mine = movers;
+  if (typeof build === "function") { lots = new Map(); movers = []; boards = []; build(); } else ({ lots, movers, boards } = build); const mine = movers;
   for (const [id, { geo, rough, glow, live: moves, m, c, o }] of lots) {
     const mesh = new T.InstancedMesh(geo, material(rough, glow, moves), m.length); m.forEach((v, i) => { mesh.setMatrixAt(i, v); mesh.setColorAt(i, c[i]!); }); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData = { rough, glow };
     if (GONE.test(id)) used.push(id.split("|")[0]!); (moves ? live : still).add(mesh); if (moves) { mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); alive.push({ mesh, m, o }); }

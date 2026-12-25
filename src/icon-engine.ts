@@ -1,4 +1,4 @@
-import { UNIT, trace } from "./edge.js";
+import { relief } from "./edge.js";
 import { N } from "./shape.js";
 
 export type V3 = readonly [x: number, y: number, z: number];
@@ -71,27 +71,10 @@ vec4 ray(vec2 u){vec3 f=normalize(-eye),x=normalize(cross(f,vec3(0,1,0))),y=cros
  float m=max(c.r,max(c.g,c.b)),top=m<.72?m:.72+.28*(1.-exp(-(m-.72)/.28));c=mix(c*top/max(m,1e-4),vec3(top),.8*smoothstep(1.,2.6,m));c=pow(max(c,0.),vec3(1./2.2));c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.1),0.);c=min(c,1.);return vec4(c,1);}
 void main(){vec4 c=vec4(0);if(rays<2){c=(ray((gl_FragCoord.xy+vec2(-.25,.25)-.5*R)*2.32/R.y)+ray((gl_FragCoord.xy+vec2(.25,-.25)-.5*R)*2.32/R.y))*.5;}else for(int i=0;i<rays*rays;i++){vec2 j=(vec2(i%rays,i/rays)+.5)/float(rays)-.5;c+=ray((gl_FragCoord.xy+j-.5*R)*2.32/R.y);}vec2 m=abs(gl_FragCoord.xy/R-.5)*2.;O=c/float(rays*rays)*smoothstep(1.,.93,max(m.x,m.y));}`;
 
-/** How high the pillow stands over each spot (the shape a stretched sheet takes when blown up), 0 to 1. */
-function pillow(distance: Float32Array): Float32Array {
-  const n = N / 2;
-  /** Every `skip`-th spot, starting from a coarser answer when there is one: that settles in far fewer turns. */
-  const blow = (skip: number, turns: number, pull: number, from?: Float32Array) => {
-    const n = N / skip, u = new Float32Array(n * n), found: number[] = [];
-    for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) if (distance[y * skip * N + x * skip]! < 0) { found.push(y * n + x); if (from) u[y * n + x] = from[(y >> 1) * (n / 2) + (x >> 1)]! * 4; }
-    const inside = Int32Array.from(found), last = inside.length - 1;
-    for (let turn = 0; turn < turns; turn++) for (let k = 0, back = (turn + 1) & 2; k <= last; k++) { const i = inside[back ? last - k : k]!; u[i]! += pull * ((u[i - 1]! + u[i + 1]! + u[i - n]! + u[i + n]! + 1) / 4 - u[i]!); }
-    return { u, inside };
-  };
-  const { u, inside } = blow(2, 70, 1.9, blow(4, 130, 1.88).u);
-  for (let turn = 0; turn < 3; turn++) { const was = u.slice(); for (const i of inside) u[i] = (was[i]! * 4 + 2 * (was[i - 1]! + was[i + 1]! + was[i - n]! + was[i + n]!) + was[i - n - 1]! + was[i - n + 1]! + was[i + n - 1]! + was[i + n + 1]!) / 16; }
-  const top = u.reduce((a, b) => Math.max(a, b), 1e-6), at = (x: number, y: number) => u[Math.min(n - 1, y) * n + Math.min(n - 1, x)]!;
-  return Float32Array.from(distance, (_, i) => { const x = (i % N) >> 1, y = ((i / N) | 0) >> 1, fx = (i % N) & 1 ? 0.5 : 0, fy = ((i / N) | 0) & 1 ? 0.5 : 0; return ((at(x, y) * (1 - fx) + at(x + 1, y) * fx) * (1 - fy) + (at(x, y + 1) * (1 - fx) + at(x + 1, y + 1) * fx) * fy) / top; });
-}
-
 /** Draws icons one at a time on a single hidden canvas, so a page full of them needs one graphics context. */
 export class Studio {
   readonly canvas = document.createElement("canvas");
-  private g: WebGL2RenderingContext; private spots: Record<string, WebGLUniformLocation | null> = {}; private room = 0; private sheet: WebGLTexture | null = null; private layers = new Map<string, { at: number; w: number; h: number }>(); private paper = Object.assign(document.createElement("canvas"), { width: N, height: N }).getContext("2d", { willReadFrequently: true })!;
+  private g: WebGL2RenderingContext; private spots: Record<string, WebGLUniformLocation | null> = {}; private room = 0; private sheet: WebGLTexture | null = null; private layers = new Map<string, { at: number; w: number; h: number }>();
   constructor() {
     const g = this.canvas.getContext("webgl2", { antialias: false, premultipliedAlpha: true }); if (!g) throw new Error("moodmark: this browser can't draw 3D here."); this.g = g;
     const p = g.createProgram()!; for (const [type, source] of [[g.VERTEX_SHADER, VERTEX], [g.FRAGMENT_SHADER, FRAGMENT]] as const) { const s = g.createShader(type)!; g.shaderSource(s, source); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) throw new Error(`moodmark: ${g.getShaderInfoLog(s)}`); g.attachShader(p, s); }
@@ -106,17 +89,14 @@ export class Studio {
     this.room = room;
   }
   get lost() { return this.g.isContextLost(); }
-  private layer(path: string, puffed: boolean) {
-    const key = `${path}${puffed}`; let found = this.layers.get(key); if (found) return found;
-    if (this.layers.size >= this.room) this.grow(this.room * 2);
-    const d = trace(path, this.paper), h = puffed ? pillow(d) : undefined, both = new Float32Array(N * N * 2); let w = 0, t = 0;
-    for (let i = 0; i < d.length; i++) { both[i * 2] = d[i]!; both[i * 2 + 1] = h?.[i] ?? 0; if (d[i]! < 0) { w = Math.max(w, Math.abs((i % N) - N / 2)); t = Math.max(t, Math.abs(((i / N) | 0) - N / 2)); } }
-    this.layers.set(key, (found = { at: this.layers.size, w: w * UNIT, h: t * UNIT })); this.g.texSubImage3D(this.g.TEXTURE_2D_ARRAY, 0, 0, 0, found.at, N, N, 1, this.g.RG, this.g.FLOAT, both); return found;
-  }
-  /** Prepares one outline this icon still needs. True once it has them all, so a page of icons can spread the work over frames. */
-  prepare(icon: Drawing) {
-    const next = icon.parts.find((p) => { const cut = p.push ?? p.spin; return cut && !this.layers.has(`${cut}${!!p.puff}`); });
-    if (next) this.layer((next.push ?? next.spin)!, !!next.puff); return !next;
+  private layer(path: string, puffed: boolean) { const found = this.layers.get(`${path}${puffed}`); if (!found) throw new Error("moodmark: this icon was drawn before it was ready."); return found; }
+  /** Gets the outlines this icon still needs. Nothing to wait for once it has them all. */
+  prepare(icon: Drawing): Promise<void> | undefined {
+    const needs = icon.parts.flatMap((p) => { const cut = p.push ?? p.spin; return cut && !this.layers.has(`${cut}${!!p.puff}`) ? [[cut, !!p.puff] as const] : []; }); if (!needs.length) return undefined;
+    return Promise.all(needs.map(async ([cut, puffed]) => {
+      const { both, w, h } = await relief(cut, puffed), key = `${cut}${puffed}`; if (this.layers.has(key) || this.lost) return; if (this.layers.size >= this.room) this.grow(this.room * 2);
+      const at = this.layers.size; this.layers.set(key, { at, w, h }); this.g.bindTexture(this.g.TEXTURE_2D_ARRAY, this.sheet); this.g.texSubImage3D(this.g.TEXTURE_2D_ARRAY, 0, 0, 0, at, N, N, 1, this.g.RG, this.g.FLOAT, both);
+    })).then(() => {});
   }
   /** Puts the last drawing, `side` pixels wide, on a 2D canvas that is `to` wide. */
   copy(paper: CanvasRenderingContext2D, side: number, to = side) { paper.drawImage(this.canvas, 0, this.canvas.height - side, side, side, 0, 0, to, to); }

@@ -33,12 +33,14 @@ export function turned(pts: [number, number][], n = 40) { return sheet(n, pts.le
 
 // ---- solids from a formula ----------------------------------------------------------------
 /** The skin of everything where `f` is below zero. */
-export function skin(f: (x: number, y: number, z: number) => number, lo: [number, number, number], hi: [number, number, number], step: number, exact = false): Piece {
+function* sculpt(f: (x: number, y: number, z: number) => number, lo: [number, number, number], hi: [number, number, number], step: number, exact = false): Generator<undefined, Piece> {
   const N = lo.map((a, i) => Math.ceil((hi[i]! - a) / step) + 1) as [number, number, number], [X, Y, Z] = N, d = new Float32Array(X * Y * Z), id = (i: number, j: number, k: number) => (k * Y + j) * X + i, p = piece(), at = new Int32Array(X * Y * Z).fill(-1);
   // Look at the middle of every block of cells first. Far from the skin, that settles the whole block.
-  const B = 5, reach = B * step * 1.5; for (let c = 0; c < Z; c += B) for (let b = 0; b < Y; b += B) for (let a = 0; a < X; a += B) { const m = f(lo[0] + (a + 2) * step, lo[1] + (b + 2) * step, lo[2] + (c + 2) * step), far = Math.abs(m) > reach; for (let k = c; k < Math.min(Z, c + B); k++) for (let j = b; j < Math.min(Y, b + B); j++) for (let i = a; i < Math.min(X, a + B); i++) d[id(i, j, k)] = far ? m : f(lo[0] + i * step, lo[1] + j * step, lo[2] + k * step); }
+  const B = 5, reach = B * step * 1.5; for (let c = 0; c < Z; c += B, yield) for (let b = 0; b < Y; b += B) for (let a = 0; a < X; a += B) { const m = f(lo[0] + (a + 2) * step, lo[1] + (b + 2) * step, lo[2] + (c + 2) * step), far = Math.abs(m) > reach; for (let k = c; k < Math.min(Z, c + B); k++) for (let j = b; j < Math.min(Y, b + B); j++) for (let i = a; i < Math.min(X, a + B); i++) d[id(i, j, k)] = far ? m : f(lo[0] + i * step, lo[1] + j * step, lo[2] + k * step); }
   const e = step * 0.3, wide = step * 0.9, g = V(), q = V();
-  for (let k = 0; k < Z - 1; k++) for (let j = 0; j < Y - 1; j++) for (let i = 0; i < X - 1; i++) {
+  for (let k = 0; k < Z - 1; k++, yield) for (let j = 0; j < Y - 1; j++) for (let i = 0; i < X - 1; i++) {
+    const I = (k * Y + j) * X + i, U = I + X, K = I + X * Y, W = K + X, m = d[I]! < 0;
+    if (m === d[I + 1]! < 0 && m === d[U]! < 0 && m === d[U + 1]! < 0 && m === d[K]! < 0 && m === d[K + 1]! < 0 && m === d[W]! < 0 && m === d[W + 1]! < 0) continue; // the skin doesn't pass here
     let n = 0, sx = 0, sy = 0, sz = 0; for (let c = 0; c < 12; c++) { const ax = c >> 2, s = c & 1, t = (c >> 1) & 1, o = [0, 0, 0]; o[(ax + 1) % 3] = s; o[(ax + 2) % 3] = t; const a = d[id(i + o[0]!, j + o[1]!, k + o[2]!)]!; const w = [...o]; w[ax] = 1; const b = d[id(i + w[0]!, j + w[1]!, k + w[2]!)]!; if (a < 0 === b < 0) continue; const u = a / (a - b); o[ax] = u; sx += o[0]!; sy += o[1]!; sz += o[2]!; n++; }
     if (!n) continue; q.set(lo[0] + (i + sx / n) * step, lo[1] + (j + sy / n) * step, lo[2] + (k + sz / n) * step);
     // Two steps down the slope put the point right on the surface.
@@ -49,6 +51,9 @@ export function skin(f: (x: number, y: number, z: number) => number, lo: [number
   for (let k = 1; k < Z - 1; k++) for (let j = 1; j < Y - 1; j++) for (let i = 1; i < X - 1; i++) { const a = d[id(i, j, k)]! < 0; if (a !== d[id(i + 1, j, k)]! < 0) quad(at[id(i, j - 1, k - 1)]!, at[id(i, j, k - 1)]!, at[id(i, j, k)]!, at[id(i, j - 1, k)]!, !a); if (a !== d[id(i, j + 1, k)]! < 0) quad(at[id(i - 1, j, k - 1)]!, at[id(i - 1, j, k)]!, at[id(i, j, k)]!, at[id(i, j, k - 1)]!, !a); if (a !== d[id(i, j, k + 1)]! < 0) quad(at[id(i - 1, j - 1, k)]!, at[id(i, j - 1, k)]!, at[id(i, j, k)]!, at[id(i - 1, j, k)]!, !a); }
   return exact ? p : smooth(p);
 }
+export const skin = (...how: Parameters<typeof sculpt>): Piece => { const work = sculpt(...how); for (;;) { const { done, value } = work.next(); if (done) return value; } };
+/** The same, with room for the page to draw in between. For big pieces. */
+export async function slowly(...how: Parameters<typeof sculpt>): Promise<Piece> { const work = sculpt(...how); for (let since = performance.now(); ; ) { const { done, value } = work.next(); if (done) return value; if (performance.now() - since > 6) { await breathe(); since = performance.now(); } } }
 export const blend = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 /** Distance to a stick from a to b, r thick at a and q at b. */
 export const stick = (x: number, y: number, z: number, a: number[], b: number[], r: number, q = r) => { const bx = b[0]! - a[0]!, by = b[1]! - a[1]!, bz = b[2]! - a[2]!, px = x - a[0]!, py = y - a[1]!, pz = z - a[2]!, h = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz)); return Math.hypot(px - bx * h, py - by * h, pz - bz * h) - lerp(r, q, h); };
@@ -79,7 +84,7 @@ export async function solid(svg: string, tall: number, o: { fat?: number; raise?
   const inUnits = (d: Float32Array) => d.map((v) => v * unit), body = inUnits(soften(field((i) => px[i * 4 + 3]! > 127), 40)), extra = inUnits(soften(field((i) => px[i * 4 + 3]! > 127 && ((px[i * 4]! << 16) | (px[i * 4 + 1]! << 8) | px[i * 4 + 2]!) !== main), 4)), read = (f: Float32Array, x: number, y: number) => at(f, x / unit + S / 2 - 0.5, hi + 1 - y / unit - 0.5);
   let R = 0; for (const v of body) R = Math.max(R, v); const fat = (o.fat ?? 0.8) / 1, raise = o.raise ?? 0.03, w = o.room ?? 0.1, half = (S / 2) * unit;
   const f = (x: number, y: number, z: number) => { const out = Math.max(0, Math.abs(x) - half + unit, y - tall * 1.04, -y - 0.02), d = read(body, x, y); let v = Math.hypot(Math.max(0, R - d), z / fat) - R + out; if (z > 0) v -= raise * ease(-0.015, 0.035, read(extra, x, y)); return o.more ? o.more(x, y, z, v) : v; };
-  const p = skin(f, [-half - w, -w - 0.12, -R * fat - w - 0.25], [half + w, tall + w, R * fat + w + 0.35], tall / (o.cells ?? 66), true);
+  const p = await slowly(f, [-half - w, -w - 0.12, -R * fat - w - 0.25], [half + w, tall + w, R * fat + w + 0.35], tall / (o.cells ?? 66), true);
   for (let i = 0; i < p.pos.length / 3; i++) { const x = p.pos[i * 3]!, y = p.pos[i * 3 + 1]!, z = p.pos[i * 3 + 2]!; p.uv[i * 3] = (x / unit + S / 2) / S; p.uv[i * 3 + 1] = 1 - (hi + 1 - y / unit) / S; p.uv[i * 3 + 2] = !o.more || z > 0.12 && read(body, x, y) > 0.03 && Math.abs(Math.hypot(Math.max(0, R - read(body, x, y)), z / fat) - R) < raise + 0.05 ? 1 : 0; }
   const big = document.createElement("canvas"); big.width = big.height = 1024; const h = big.getContext("2d")!; h.fillStyle = `#${main.toString(16).padStart(6, "0")}`; h.drawImage(img, 0, 0, 1024, 1024);
   // Every color runs a little past its edge, so the rounded sides match the front. The corner keeps the main color.
