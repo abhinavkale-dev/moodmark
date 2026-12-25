@@ -18,11 +18,14 @@ export interface Spot {
   /** Moves it. `value` is the world's number and `time` is in seconds. */ moves?: (value: number, time: number) => Pose;
 }
 /** @internal */
-export interface Put { look: Look; tint: [number, number, number]; at?: T.Matrix4; moving?: boolean; thin?: boolean; cell?: number; blocks?: boolean; /** Lit like the ground under it. */ lying?: boolean; /** Where to stand while its light is worked out, if that isn't `at`. */ pose?: T.Matrix4; lift?: number }
+export interface Put { look: Look; tint: [number, number, number]; at?: T.Matrix4; moving?: boolean; thin?: boolean; cell?: number; blocks?: boolean; /** Lit like the ground under it. */ lying?: boolean; /** Where to stand while its light is worked out, if that isn't `at`. */ pose?: T.Matrix4; lift?: number; /** May leave the picture. */ free?: boolean }
+/** @internal */
+export interface Tap { at: T.Vector3; r: number; hit(): void; near(on: boolean): void }
 /** What a part gets to build itself with. @internal */
 export interface Stage {
   r: T.WebGLRenderer; half: number; ground: Ground; fine: number; level: number; lamps: Lamp[];
   high(x: number, z: number): number; /** With the bumps that are painted on. */ top(x: number, z: number): number; /** How far the painting stands out here. */ bump(x: number, z: number): number;
+  /** Whatever answers to a finger or a mouse. */ taps: Tap[];
   surface(name: "rock" | "bark" | "planks"): Surface; put(p: Piece, o: Put): void; /** Runs on every frame. */ every(f: (value: number, time: number, film: Film) => void, live: boolean): void;
 }
 /** Something to place. Make one with `tree()`, `svg()` and so on. */
@@ -30,7 +33,8 @@ export interface Part { /** Only here so nothing else passes as a part. */ reado
   /** @internal */
   build(stage: Stage): void | Promise<void> }
 
-const hue = (c: string): [number, number, number] => new T.Color(c).toArray() as [number, number, number];
+/** @internal */
+export const hue = (c: string): [number, number, number] => new T.Color(c).toArray() as [number, number, number];
 const on = (s: Stage, o: Spot, sink = 0) => { const [x, z] = o.at ?? [0, 0]; return move(x, s.top(x, z) + (o.lift ?? 0) - sink, z, o.turn ?? 0, o.size ?? 1, o.lean ?? 0, o.tilt ?? 0); };
 /** A place that may move with the number. */
 function place(s: Stage, o: Spot, sink = 0) { const home = on(s, o, sink), at = home.clone(), moves = o.moves; if (moves) { const [x, z] = o.at ?? [0, 0], y = s.top(x, z) + (o.lift ?? 0) - sink; s.every((v, t, film) => { const p = moves(v, t); at.copy(move(x + (p.x ?? 0), y + (p.y ?? 0), z + (p.z ?? 0), (o.turn ?? 0) + (p.turn ?? 0), Math.max(1e-4, (o.size ?? 1) * (p.size ?? 1)), (o.lean ?? 0) + (p.lean ?? 0), (o.tilt ?? 0) + (p.tilt ?? 0))); film.moved = true; }, moves.length > 1); } return { at, moving: !!moves, lift: o.lift ?? 0 }; }
@@ -40,19 +44,21 @@ function place(s: Stage, o: Spot, sink = 0) { const home = on(s, o, sink), at = 
 export const svg = (markup: string, o: Spot & { /** Its height. */ tall?: number; /** How thick it is, from 0.2 to 1 (0.7). */ fat?: number; floats?: boolean; body?: boolean } = {}): Part => ({ async build(s) {
   const tall = o.tall ?? 1.8, k = tall / 1.85, arm = (n: number) => (n > 0 ? [[0.62, 0.66, 0.1], [0.98, 0.86, 0.3], [1.02, 1.12, 0.42]] : [[-0.62, 0.62, 0.12], [-0.9, 0.42, 0.3], [-0.86, 0.2, 0.44]]);
   const more = (X: number, Y: number, Z: number, d: number) => { const x = X / k, y = Y / k, z = Z / k; let v = d / k; for (const n of [-1, 1]) { v = blend(v, Math.hypot((x - n * 0.36) / 1.05, y / 0.72, (z - 0.2) / 1.35) - 0.23, 0.12); const [a, b, c] = arm(n) as [number[], number[], number[]]; v = blend(v, Math.min(stick(x, y, z, a, b, 0.15, 0.12), stick(x, y, z, b, c, 0.12, 0.135)), 0.07); } v = blend(v, Math.min(stick(x, y, z, [0.1, 0.3, -0.5], [0.45, 0.35, -0.95], 0.11, 0.1), stick(x, y, z, [0.45, 0.35, -0.95], [0.62, 0.85, -1.05], 0.1, 0.085)), 0.12); return Math.max(v, -0.17 - y) * k; };
-  const { piece: p, map, main } = await solid(markup, tall, { fat: o.fat ?? 0.7, raise: 0.02 * k + 0.005, ...(o.body ? { more, room: 0.42 * k } : {}) }), [x, z] = o.at ?? [0, 0], where = o.floats ? { at: move(x, s.level - tall * 0.22, z, o.turn ?? 0, 1, -0.95, 0.2), moving: true } : place(s, o, o.body ? -0.2 * k : 0.02);
+  const { piece: p, map, main } = await solid(markup, tall, { fat: o.fat ?? 0.7, raise: 0.02 * k + 0.005, cells: Math.round(clamp(tall * 37, 28, 66)), ...(o.body ? { more, room: 0.42 * k } : {}) }), [x, z] = o.at ?? [0, 0], where = o.floats ? { at: move(x, s.level - tall * 0.22, z, o.turn ?? 0, 1, -0.95, 0.2), moving: true } : place(s, o, o.body ? -0.2 * k : 0.02);
   if (o.floats) { const bed = s.top(x, z) + 0.12; s.every((_, t, film) => { const y = film.level - tall * 0.22, swim = ease(0, 0.3, y - bed); where.at.copy(move(x, Math.max(bed, y) + Math.sin(t * 1.3) * 0.045 * swim, z, (o.turn ?? 0) + Math.sin(t * 0.35) * 0.12 * swim, 1, -0.95 + Math.sin(t * 1.1) * 0.05 * swim, 0.2 + Math.sin(t * 0.9) * 0.06 * swim)); film.moved = true; }, true); }
   s.put(p, { look: { kind: "toy", map, wear: s.surface("rock") }, tint: main.toArray() as [number, number, number], ...where });
 } });
-/** One of moodmark's 50 icons as a real object. */
-export const icon = (name: IconName, o: Spot & { tall?: number; color?: string } = {}): Part => ({ build(s) {
+/** An icon as solid shapes that stand on zero, one for each color. @internal */
+export function iconPieces(name: IconName, tall: number, main?: string) {
   const d = DRAWINGS[name]; if (!d) throw new Error(`moodmark: there is no icon called "${name}". ICONS from "moodmark/icons" lists them.`);
-  const ink = palette(d.colors as Record<string, string>, o.color), by = new Map<string, Piece>(); let lo = 9, hi = -9;
+  const ink = palette(d.colors as Record<string, string>, main), by = new Map<string, Piece>(); let lo = 9, hi = -9;
   // At rest, some parts are tucked away until the icon plays.
   const rest = d.move(0); for (const p of d.parts) { const pose = p.group ? rest[p.group] : undefined, pivot = (p.group && d.pivots?.[p.group]) || [0, 0, 0]; if ((pose?.s ?? 1) < 0.02) continue; const c = ink[p.color] ?? new T.Color(p.color).toArray(), id = `${new T.Color().setRGB(c[0], c[1], c[2], T.LinearSRGBColorSpace).getHexString()}${p.matte ? "m" : ""}`, g = part(p), pos = g.getAttribute("position"), nor = g.getAttribute("normal"), q = piece(); q.pos = Array.from(pos.array); q.nor = Array.from(nor.array); q.uv = new Array(q.pos.length).fill(0); q.ix = g.index ? Array.from(g.index.array) : Array.from({ length: pos.count }, (_, i) => i); const [tx, ty, tz] = p.turn ?? [0, 0, 0], [x, y, z] = p.at ?? [0, 0, 0], all = by.get(id) ?? piece(), k = pose?.s ?? 1, home = new T.Matrix4().compose(new T.Vector3(pivot[0]! + (pose?.x ?? 0), pivot[1]! + (pose?.y ?? 0), pivot[2]! + (pose?.z ?? 0)), new T.Quaternion().setFromEuler(new T.Euler(pose?.rx ?? 0, pose?.ry ?? 0, pose?.rz ?? 0, "YXZ")), new T.Vector3(k * (pose?.sx ?? 1), k * (pose?.sy ?? 1), k * (pose?.sx ?? 1))).multiply(new T.Matrix4().makeTranslation(-pivot[0]!, -pivot[1]!, -pivot[2]!)); join(all, q, home.multiply(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(tx, ty, tz, "YXZ")), new T.Vector3(1, 1, 1)))); by.set(id, all); g.dispose(); }
   for (const p of by.values()) for (let i = 1; i < p.pos.length; i += 3) { lo = Math.min(lo, p.pos[i]!); hi = Math.max(hi, p.pos[i]!); }
-  const k = (o.tall ?? 1.8) / (hi - lo), where = place(s, o); for (const [id, p] of by) { for (let i = 0; i < p.pos.length; i += 3) { p.pos[i]! *= k; p.pos[i + 1] = (p.pos[i + 1]! - lo) * k; p.pos[i + 2]! *= k; } const color = `#${id.slice(0, 6)}`; s.put(p, { look: { kind: "plain", color, rough: id.length > 6 ? 0.7 : 0.34 }, tint: hue(color), cell: 0.12, ...where }); }
-} });
+  const k = tall / (hi - lo); return [...by].map(([id, p]) => { for (let i = 0; i < p.pos.length; i += 3) { p.pos[i]! *= k; p.pos[i + 1] = (p.pos[i + 1]! - lo) * k; p.pos[i + 2]! *= k; } return { piece: p, color: `#${id.slice(0, 6)}`, rough: id.length > 6 ? 0.7 : 0.34 }; });
+}
+/** One of moodmark's 50 icons as a real object. */
+export const icon = (name: IconName, o: Spot & { tall?: number; color?: string } = {}): Part => ({ build(s) { const where = place(s, o); for (const { piece: p, color, rough } of iconPieces(name, o.tall ?? 1.8, o.color)) s.put(p, { look: { kind: "plain", color, rough }, tint: hue(color), cell: 0.12, ...where }); } });
 
 // ---- simple shapes ------------------------------------------------------------------------
 export interface Stuff { /** What it is made of: a color, or a material. */ of?: "stone" | "wood" | (string & {}); metal?: boolean; /** Makes it shine by itself, and on what is near it. From 0 to 1 and more. */ glow?: (value: number, time: number) => number }
@@ -91,7 +97,7 @@ export const cliff = (box: [w: number, h: number, d: number], o: Spot = {}): Par
 } });
 
 // ---- plants -------------------------------------------------------------------------------
-const woody = (s: Stage, tint?: string): Put => ({ look: { kind: "painted", surface: s.surface("bark"), tint }, tint: [0.3, 0.25, 0.19], cell: 0.12 }), leafy = (from: string, to: string): Put => ({ look: { kind: "leaf", from, to }, tint: hue(from).map((v, i) => (v + hue(to)[i]!) / 2) as [number, number, number], thin: true, cell: 0.24 });
+const woody = (s: Stage, tint?: string): Put => ({ look: { kind: "painted", surface: s.surface("bark"), tint }, tint: [0.3, 0.25, 0.19], cell: 0.12 }), leafy = (from: string, to: string): Put => ({ look: { kind: "leaf", from, to, sway: 0.035 }, tint: hue(from).map((v, i) => (v + hue(to)[i]!) / 2) as [number, number, number], thin: true, cell: 0.24 });
 /** An old tree with a twisted trunk. */
 export const tree = (o: Spot & { tall?: number; leaves?: [string, string] } = {}): Part => ({ build(s) { const g = grow({ tall: 5, crowns: [[0.5, 3.75, 0.15, 1.15, 0.55], [-1.35, 4.05, 0.1, 1.15, 0.6], [1.35, 4.6, -0.3, 1.1, 0.6], [-0.15, 4.95, 0.1, 1.05, 0.55], [1.95, 2.75, 0.85, 0.85, 0.6], [-1.9, 3.2, 0.5, 0.65, 0.6]], trunks: [[[0, -0.15, 0], [0.12, 0.6, 0.05], [-0.2, 1.3, 0.12], [0.15, 2.0, 0], [0.42, 2.7, -0.05]], [[-0.2, 1.3, 0.12], [-0.55, 1.95, 0.1], [-0.62, 2.7, -0.1], [-0.95, 3.5, -0.1]], [[0.03, 0.12, 0.01], [0.45, 0.85, 0.25], [0.95, 1.55, 0.5], [1.35, 2.35, 0.65]]], lights: 9000 * s.fine, step: 0.075, reach: 0.55, kill: 0.1, thin: 0.0062, thick: 0.21, gnarl: 0.5, leaf: 0.082 / Math.sqrt(s.fine), leaves: 4, bare: 0.1 }), where = place(s, { ...o, size: ((o.tall ?? 5) / 5) * (o.size ?? 1) }, 0.06); s.put(g.wood, { ...woody(s), ...where }); s.put(g.leaves, { ...leafy(...(o.leaves ?? ["#5a6a3a", "#8b9552"])), ...where }); } });
 /** Small shrubs. Each spot is a place and a size. */
@@ -101,7 +107,7 @@ export const grass = (o: { count?: number; color?: [string, string]; everywhere?
   const p = piece(), e = s.half - 0.06, near = (x: number, z: number) => !!o.clear && Math.hypot(x - o.clear[0], z - o.clear[1]) < o.clear[2], n = (o.count ?? 9000) * s.fine;
   for (let i = 0; i < n * 1.1; i++) { const x = span(-e, e), z = span(-e, e), tall = i > n, h = tall ? span(0.1, 0.24) : span(0.05, 0.1), y = s.top(x, z); if (y < s.level + 0.26 || (!o.everywhere && s.bump(x, z) < (tall ? 0.012 : 0.034)) || (tall && (near(x, z) || fbm(x * 0.8, 20, z * 0.8, 3) < 0.44))) continue; tuft(p, x, y - 0.014, z, h, tall ? 7 : 3); }
   for (const [a, b] of o.rows ?? []) for (let i = 0; i < 46; i++) { const k = rnd(), x = lerp(a[0], b[0], k) + span(-0.1, 0.1), z = lerp(a[1], b[1], k) + span(-0.1, 0.1); tuft(p, x, s.top(x, z) - 0.02, z, span(0.22, 0.46), 9); }
-  s.put(p, { ...leafy(...(o.color ?? ["#83813a", "#b59a4a"])), lying: true, blocks: false });
+  s.put(p, { ...leafy(...(o.color ?? ["#83813a", "#b59a4a"])), look: { kind: "leaf", from: (o.color ?? ["#83813a", "#b59a4a"])[0]!, to: (o.color ?? ["#83813a", "#b59a4a"])[1]! }, lying: true, blocks: false });
 } });
 /** A dead branch that has washed up. */
 export const driftwood = (o: Spot = {}): Part => ({ build(s) { const g = grow({ tall: 1, crowns: [[2.1, 0.35, 0.4, 0.55, 0.5], [2.0, 0.3, -0.5, 0.4, 0.5]], trunks: [[[0, 0.06, 0], [0.7, 0.12, 0.1], [1.3, 0.05, -0.05], [1.8, 0.22, 0.12]]], lights: 26, step: 0.09, reach: 0.9, kill: 0.2, thin: 0.014, thick: 0.105, gnarl: 0.35, leaf: 0.1, leaves: 0 }); s.put(g.wood, { ...woody(s, "#e9dfd2"), ...place(s, { tilt: -0.2, ...o }, -0.14) }); } });
@@ -157,7 +163,7 @@ export const cabin = (o: Spot & { wide?: number; deep?: number; tall?: number; s
   s.put(wood, { look: { kind: "painted", surface: s.surface("planks"), tint: "#dcc6ae" }, tint: [0.2, 0.13, 0.08], cell: 0.14, ...where }); s.put(ends, { look: { kind: "plain", color: "#a87b4f", rough: 0.8 }, tint: [0.35, 0.2, 0.1], cell: 0.16, ...where }); s.put(planksOf, { look: { kind: "stone", surface: s.surface("planks"), scale: 0.33, tint: "#b79a86" }, tint: [0.15, 0.1, 0.07], cell: 0.16, ...where }); s.put(dark, { look: { kind: "stone", surface: s.surface("planks"), scale: 0.4, tint: "#8d6b52" }, tint: [0.1, 0.06, 0.04], cell: 0.16, ...where }); s.put(stones, { look: { kind: "stone", surface: s.surface("rock"), scale: 0.4 }, tint: [0.3, 0.24, 0.17], cell: 0.14, ...where });
 } });
 /** One puff: round lumps on round lumps. */
-const puff = (i: number) => { const lumps = Array.from({ length: 34 }, (_, q) => { const y = 1 - ((q + 0.5) / 34) * 2, r = Math.sqrt(1 - y * y), a = q * 2.39996 + i, big = q % 4 === 0; return [Math.cos(a) * r * (big ? 0.5 : 0.72), y * (big ? 0.42 : 0.6), Math.sin(a) * r * (big ? 0.5 : 0.72), big ? span(0.38, 0.5) : span(0.2, 0.32)] as const; }); return skin((x, y, z) => { let v = Math.hypot(x, y, z) - 0.66; for (const [a, b, c, r] of lumps) v = blend(v, Math.hypot(x - a, y - b, z - c) - r, 0.09); return v; }, [-1.2, -1.1, -1.2], [1.2, 1.1, 1.2], 0.05); };
+const puff = (i: number) => { const lumps = Array.from({ length: 16 }, (_, q) => { const y = 1 - ((q + 0.5) / 16) * 2, r = Math.sqrt(1 - y * y), a = q * 2.39996 + i, big = q % 4 === 0; return [Math.cos(a) * r * (big ? 0.5 : 0.72), y * (big ? 0.42 : 0.6), Math.sin(a) * r * (big ? 0.5 : 0.72), big ? span(0.42, 0.54) : span(0.28, 0.4)] as const; }); return skin((x, y, z) => { let v = Math.hypot(x, y, z) - 0.66; for (const [a, b, c, r] of lumps) v = blend(v, Math.hypot(x - a, y - b, z - c) - r, 0.2); return v; }, [-1.2, -1.1, -1.2], [1.2, 1.1, 1.2], 0.05); };
 /** Puffs of smoke. `much` is how thick it is, from 0 to 1. */
 export const smoke = (o: Spot & { much?: (value: number, time: number) => number; color?: string; /** Rolls out over the ground instead of rising. */ low?: boolean } = {}): Part => ({ build(s) {
   const n = o.low ? 26 : 10, kinds = [0, 1, 2, 3].map(puff), [x, z] = o.at ?? [0, 0], y = s.top(x, z) + (o.lift ?? 0), much = o.much ?? (() => 1), color = o.color ?? "#e9e4de", k = o.size ?? 1;

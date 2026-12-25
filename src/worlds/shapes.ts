@@ -7,10 +7,18 @@ export const piece = (): Piece => ({ pos: [], nor: [], uv: [], ix: [] });
 export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a: number, b: number, k: number) => a + (b - a) * k, ease = (a: number, b: number, v: number) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 let seed = 1; export const reseed = (n: number) => { seed = n; }, rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, span = (a: number, b: number) => a + rnd() * (b - a);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), any = () => V(span(-1, 1), span(-1, 1), span(-1, 1)).normalize();
+/** Lets the page catch up between two heavy steps. */
+export const breathe = () => new Promise<void>((go) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); go(); }; c.port2.postMessage(0); });
 
 // ---- smooth noise on this side ------------------------------------------------------------
-const hash = (x: number, y: number, z: number) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-export function noise(x: number, y: number, z: number) { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = (v: number) => v * v * (3 - 2 * v), a = f(x - i), b = f(y - j), c = f(z - k), m = (p: number, q: number) => lerp(lerp(hash(i, p, q), hash(i + 1, p, q), a), 0, 0), row = (q: number) => lerp(m(j, q), m(j + 1, q), b); return lerp(row(k), row(k + 1), c); }
+const mix = (h: number) => { h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+// Written out flat, because a world asks for it millions of times.
+export function noise(x: number, y: number, z: number) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = x - i, v = y - j, w = z - k, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), c = w * w * (3 - 2 * w);
+  const X = Math.imul(i, 374761393), X1 = Math.imul(i + 1, 374761393), Y = Math.imul(j, 668265263), Y1 = Math.imul(j + 1, 668265263), Z = Math.imul(k, 1274126177), Z1 = Math.imul(k + 1, 1274126177);
+  let p = mix(X ^ Y ^ Z), q = mix(X ^ Y1 ^ Z); p += (mix(X1 ^ Y ^ Z) - p) * a; q += (mix(X1 ^ Y1 ^ Z) - q) * a; const near = p + (q - p) * b;
+  p = mix(X ^ Y ^ Z1); q = mix(X ^ Y1 ^ Z1); p += (mix(X1 ^ Y ^ Z1) - p) * a; q += (mix(X1 ^ Y1 ^ Z1) - q) * a; return near + (p + (q - p) * b - near) * c;
+}
 export const fbm = (x: number, y: number, z: number, n = 4) => { let s = 0, a = 0.5, w = 0; for (let i = 0; i < n; i++) { s += a * noise(x, y, z); w += a; a *= 0.5; x = x * 2.03 + 5.1; y = y * 2.03 + 1.7; z = z * 2.03 + 9.2; } return s / w; };
 
 /** Adds `p` moved by `m`. */
@@ -64,14 +72,14 @@ export async function outline(svg: string) {
 }
 
 /** Any SVG as a plump solid: its outline is blown up like a cushion, and every shape drawn on top is raised a little. `tall` is its height; it stands on y 0. */
-export async function solid(svg: string, tall: number, o: { fat?: number; raise?: number; more?: (x: number, y: number, z: number, d: number) => number; room?: number } = {}) {
+export async function solid(svg: string, tall: number, o: { fat?: number; raise?: number; more?: (x: number, y: number, z: number, d: number) => number; room?: number; /** How many steps high it is sculpted. */ cells?: number } = {}) { await breathe();
   const { img, px, lo, hi, field, soften, read: at } = await outline(svg), unit = tall / (hi - lo + 1);
   // The color that covers most is the body.
   const count = new Map<number, number>(); for (let i = 0; i < px.length; i += 4) if (px[i + 3]! > 250) { const k = (px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!; count.set(k, (count.get(k) ?? 0) + 1); } const main = [...count].sort((a, b) => b[1] - a[1])[0]?.[0]; if (main === undefined) throw new Error("moodmark: this SVG has no solid color to make a shape from.");
   const inUnits = (d: Float32Array) => d.map((v) => v * unit), body = inUnits(soften(field((i) => px[i * 4 + 3]! > 127), 40)), extra = inUnits(soften(field((i) => px[i * 4 + 3]! > 127 && ((px[i * 4]! << 16) | (px[i * 4 + 1]! << 8) | px[i * 4 + 2]!) !== main), 4)), read = (f: Float32Array, x: number, y: number) => at(f, x / unit + S / 2 - 0.5, hi + 1 - y / unit - 0.5);
   let R = 0; for (const v of body) R = Math.max(R, v); const fat = (o.fat ?? 0.8) / 1, raise = o.raise ?? 0.03, w = o.room ?? 0.1, half = (S / 2) * unit;
   const f = (x: number, y: number, z: number) => { const out = Math.max(0, Math.abs(x) - half + unit, y - tall * 1.04, -y - 0.02), d = read(body, x, y); let v = Math.hypot(Math.max(0, R - d), z / fat) - R + out; if (z > 0) v -= raise * ease(-0.015, 0.035, read(extra, x, y)); return o.more ? o.more(x, y, z, v) : v; };
-  const p = skin(f, [-half - w, -w - 0.12, -R * fat - w - 0.25], [half + w, tall + w, R * fat + w + 0.35], tall / 66, true);
+  const p = skin(f, [-half - w, -w - 0.12, -R * fat - w - 0.25], [half + w, tall + w, R * fat + w + 0.35], tall / (o.cells ?? 66), true);
   for (let i = 0; i < p.pos.length / 3; i++) { const x = p.pos[i * 3]!, y = p.pos[i * 3 + 1]!, z = p.pos[i * 3 + 2]!; p.uv[i * 3] = (x / unit + S / 2) / S; p.uv[i * 3 + 1] = 1 - (hi + 1 - y / unit) / S; p.uv[i * 3 + 2] = !o.more || z > 0.12 && read(body, x, y) > 0.03 && Math.abs(Math.hypot(Math.max(0, R - read(body, x, y)), z / fat) - R) < raise + 0.05 ? 1 : 0; }
   const big = document.createElement("canvas"); big.width = big.height = 1024; const h = big.getContext("2d")!; h.fillStyle = `#${main.toString(16).padStart(6, "0")}`; h.drawImage(img, 0, 0, 1024, 1024);
   // Every color runs a little past its edge, so the rounded sides match the front. The corner keeps the main color.

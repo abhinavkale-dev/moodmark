@@ -4,12 +4,12 @@ import cabin from "./places/cabin";
 import cabinCode from "./places/cabin.ts?raw";
 import desert from "./places/desert";
 import desertCode from "./places/desert.ts?raw";
-import { CAT, HEAD, HEART, SPRAYED } from "./places/drawings";
+import { BALL, CAT, HEAD, HEART, SPRAYED } from "./places/drawings";
 import island from "./places/island";
 import islandCode from "./places/island.ts?raw";
 import shore from "./places/shore";
 import shoreCode from "./places/shore.ts?raw";
-import { MISO } from "./characters";
+import { BROWSER, DATABASE, FERN, MISO, PIP, SERVER } from "./characters";
 
 type Make = (canvas: HTMLCanvasElement, more?: WorldOptions) => Promise<World>;
 const PLACES: Record<string, { name: string; what: string; start: number; make: Make; code: string }> = {
@@ -22,8 +22,9 @@ const $ = <E extends HTMLElement>(q: string) => document.querySelector<E>(q)!, q
 let live: World | undefined, turn = 0;
 
 // Drawings are kept in their own file, so the copied code gets the ones it uses.
-const DRAWN: Record<string, string> = { CAT, HEAD, HEART, SPRAYED };
-const whole = (text: string) => text.replace(/import \{ (.*) \} from "\.\/drawings";\n/, (_, names: string) => names.split(", ").map((n) => `const ${n} = \`${DRAWN[n]}\`;\n`).join("")).replace(/import \{ MISO \} from ".*";\n/, () => `const MISO = { svg: \`${MISO.svg}\` };\n`);
+const DRAWN: Record<string, string> = { BALL, CAT, HEAD, HEART, SPRAYED };
+const PEOPLE: Record<string, { svg: string }> = { BROWSER, DATABASE, FERN, MISO, PIP, SERVER };
+const whole = (text: string) => text.replace(/import \{ (.*) \} from "\.\/drawings";\n/, (_, names: string) => names.split(", ").map((n) => `const ${n} = \`${DRAWN[n]}\`;\n`).join("")).replace(/import \{ (.*) \} from "\.\.\/characters";\n/, (_, names: string) => names.split(", ").map((n) => `const ${n} = { svg: \`${PEOPLE[n]!.svg}\` };\n`).join(""));
 
 async function open(id: string) {
   const place = PLACES[id]!, mine = ++turn, canvas = document.createElement("canvas"), bar = $("#wait"), fill = $("#wait i");

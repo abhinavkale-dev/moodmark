@@ -5,3 +5,5 @@ export const SPRAYED = spray(48, 48, `<path fill="none" stroke="#ffe08a" stroke-
 export const HEART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill="#e8352f" d="M24 44C10 34 3 26 3 16A11 11 0 0 1 24 11a11 11 0 0 1 21 5c0 10-7 18-21 28z"/><path fill="none" stroke="#fff3da" stroke-width="3" stroke-linecap="round" d="M10 17a6 6 0 0 1 5-6"/></svg>`;
 /** Miso's head, with holes for eyes and a mouth. */
 export const HEAD = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill-rule="evenodd" d="M7 3c5 1 9 4 11 7h12c2-3 6-6 11-7 2 6 2 11 1 15 1 3 2 6 2 9 0 11-8 17-20 17S4 38 4 27c0-3 1-6 2-9-1-4-1-9 1-15zM15.500 17a5 5.600 0 1 0 .01 0zM32.500 17a5 5.600 0 1 0 .01 0z"/></svg>`;
+/** A beach ball. */
+export const BALL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#fff6e4"/><path fill="#ef4f45" d="M24 3a21 21 0 0 1 18.200 10.500L24 24zM42.200 34.500A21 21 0 0 1 24 45V24z"/><path fill="#2f8fe8" d="M5.800 34.500a21 21 0 0 1 0-21L24 24z"/></svg>`;
