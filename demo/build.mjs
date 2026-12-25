@@ -12,6 +12,7 @@ mkdirSync(at("site"), { recursive: true });
 for (const picture of ["share.png", "icons-share.png", "home-share.png", "city-share.png"]) copyFileSync(at(`demo/${picture}`), at(`site/${picture}`));
 cpSync(at("demo/clips"), at("site/clips"), { recursive: true });
 cpSync(at("demo/places/light"), at("site/light"), { recursive: true });
+cpSync(at("demo/places/frames"), at("site/frames"), { recursive: true });
 // What X, Slack and others show when a page is shared. They need the picture's full address.
 const share = (picture, alt) => (_, title, description) => `<title>${title}</title><meta name=description content="${description}"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:image" content="https://moodmark-alpha.vercel.app/${picture}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${alt}"><meta name="twitter:card" content="summary_large_image">`;
 

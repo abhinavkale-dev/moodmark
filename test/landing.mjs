@@ -79,6 +79,10 @@ const tests = {
     for (let i = 0; i < wanted + 20; i++) { await page.keyboard.press("Tab"); const spot = await page.evaluate(() => { const e = document.activeElement; if (e === document.body) return; e.dataset.n ??= String(document.querySelectorAll("[data-n]").length); const ring = e.matches(".mm-hidden") ? e.nextElementSibling.querySelector("label") : e; return [e.dataset.n, getComputedStyle(ring).outlineStyle, e.matches("a, button, input")]; }); if (spot) { assert.notEqual(spot[1], "none"); if (spot[2]) reached.add(spot[0]); } }
     assert.equal(reached.size, wanted); await page.getByRole("button", { name: "Add to bag" }).focus(); await page.keyboard.press("Enter"); await see("1 plant in your bag"); await page.getByLabel("Hours left today").focus(); await page.keyboard.press("ArrowLeft"); await see("29 days, 19 hours left"); await done();
   },
+  async "worlds: the number changes the picture"() {
+    const { page, press, done } = await open(), img = page.locator(".world img"), look = async () => { await page.waitForFunction(() => { const i = document.querySelector(".world img"); return i.complete && i.naturalWidth === 1200; }); return (await img.screenshot()).toString("base64"); };
+    await img.scrollIntoViewIfNeeded(); for (const name of ["Island", "Desert", "Cabin"]) { await press(name); const from = await look(); await page.locator(".world input").fill("100"); await page.getByText("100%", { exact: true }).waitFor(); assert.notEqual(await look(), from); } await done();
+  },
   async "phone: fits, big enough to tap, and works by touch"() {
     for (const width of [320, 390]) {
       const { page, see, done } = await open({ viewport: { width, height: 740 }, hasTouch: true, isMobile: true }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);

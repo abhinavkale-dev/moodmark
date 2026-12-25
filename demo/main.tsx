@@ -152,13 +152,24 @@ function Dev({ logo }: { logo: Logo }) {
   </div>;
 }
 
+const WORLDS = { island: { what: "Savings goal", start: 35, shows: "A treasure island. The sea is lower the more you save" }, desert: { what: "Launch progress", start: 60, shows: "A rocket in a red desert, higher the closer you are to launch" }, cabin: { what: "Work done today", start: 70, shows: "A cabin in the snow with more lights on the more you finish" } }, PLACES = Object.keys(WORLDS) as (keyof typeof WORLDS)[];
+/** Ready-made pictures, one for every 5%, because three real worlds would slow this page down. */
+function Worlds() {
+  const [id, setId] = useState(PLACES[0]!), [value, setValue] = useState(WORLDS[id].start), [near, setNear] = useState(false), box = useRef<HTMLDivElement>(null), kept = useRef<HTMLImageElement[]>([]), { what, shows } = WORLDS[id];
+  useEffect(() => { const seen = new IntersectionObserver(([e]) => { if (e!.isIntersecting) { setNear(true); seen.disconnect(); } }, { rootMargin: "400px" }); seen.observe(box.current!); return () => seen.disconnect(); }, []);
+  useEffect(() => { if (near) kept.current = Array.from({ length: 21 }, (_, i) => Object.assign(new Image(), { src: `./frames/${id}-${i * 5}.webp` })); }, [near, id]);
+  return <div ref={box} className="panel world"><img src={`./frames/${id}-${value}.webp`} loading="lazy" width={1200} height={720} alt={shows} />
+    <div className="foot"><Options label="World" list={PLACES} value={id} onPick={(next) => { setId(next); setValue(WORLDS[next].start); }} />
+      <label><span>{what}<output>{value}%</output></span><input type="range" min={0} max={100} step={5} value={value} aria-label={what} onChange={(e) => setValue(e.target.valueAsNumber)} /></label></div></div>;
+}
+
 const roots = new Map<string, ReturnType<typeof createRoot>>(), put = (q: string, what: ReactNode) => { if (!roots.has(q)) roots.set(q, createRoot($(q))); roots.get(q)!.render(what); };
 /** Dresses the logo section and everything under it. */
 async function wear(logo: Logo) {
   const { style } = document.documentElement; style.setProperty("--own-bg", logo.bg); style.setProperty("--own-ink", logo.ink); document.documentElement.toggleAttribute("data-light", logo.ink === "#fff");
   put("#logo-demo", <Living logo={logo} />); put("#ai-demo", <Ai logo={logo} />); put("#dev-demo", <Dev logo={logo} />);
 }
-put("#shop", <Shop />); put("#grid", <Grid />); put("#apps-demo", <Apps />); void wear(LOGOS[0]!);
+put("#shop", <Shop />); put("#grid", <Grid />); put("#apps-demo", <Apps />); put("#worlds-demo", <Worlds />); void wear(LOGOS[0]!);
 
 let attempt = 0;
 const own = async (mine: Own) => { const now = ++attempt, colors = await colorsFor(mine.svg); if (now === attempt) await wear({ ...mine, ...colors }); };
