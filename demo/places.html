@@ -1,0 +1,28 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=theme-color content="#16243f"><link rel=icon href="data:,"><title>Little 3D worlds, built from a few lines of code</title><meta name=description content="A desert launch, a treasure island and a winter cabin. Each one is under 40 lines of code, and one number changes it.">
+<style>
+@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900}
+:root{color-scheme:light;--ink:#18202e;--soft:#4d586c;--pale:#eef2f8}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;font:400 16px/1.45 Inter,sans-serif;-webkit-font-smoothing:antialiased;font-synthesis:none;-webkit-text-size-adjust:100%;background:#16243f;color:var(--ink)}h1,p,pre{margin:0}button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation;transition:transform .15s ease-out,background-color .15s ease-out}button:active{transform:scale(.97)}:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#stage{position:fixed;inset:0}#stage canvas{display:block;width:100%;height:100%;opacity:0;transition:opacity .4s ease-out;cursor:grab}#stage canvas.on{opacity:1}
+#wait{position:fixed;left:50%;top:50%;width:180px;height:6px;margin:-3px -90px;border-radius:3px;background:#ffffff33;overflow:hidden}#wait i{display:block;height:100%;border-radius:3px;background:#fff;transform:scaleX(0);transform-origin:0 0;transition:transform .2s ease-out}
+.panel{position:fixed;left:max(24px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:372px;padding:22px;border-radius:26px;background:#fff}
+h1{font-size:25px;line-height:1.1;font-weight:660;letter-spacing:-.03em;text-wrap:balance}
+#names{display:flex;gap:6px;margin-top:16px}#names button{flex:1;min-height:44px;padding:0 4px;border-radius:12px;background:var(--pale);font-size:15px;font-weight:550}#names [aria-pressed=true]{background:var(--ink);color:#fff}
+label{display:flex;justify-content:space-between;margin-top:18px;font-weight:550}output{font-variant-numeric:tabular-nums}
+input{display:block;width:100%;height:44px;margin:0;accent-color:var(--ink);cursor:pointer}
+#show{width:100%;min-height:44px;margin-top:6px;border-radius:12px;background:var(--pale);font-size:15px;font-weight:550}
+#code{position:fixed;right:max(24px,env(safe-area-inset-right));top:24px;bottom:24px;width:min(690px,calc(100vw - 444px));display:flex;flex-direction:column;border-radius:26px;background:#fff;overflow:hidden}#code pre{flex:1;overflow:auto;padding:22px;white-space:pre-wrap;font:400 13px/1.6 ui-monospace,Menlo,monospace;tab-size:2}#copy{min-height:48px;background:var(--pale);font-size:15px;font-weight:550}
+@media(hover:hover){#show:hover,#copy:hover,#names [aria-pressed=false]:hover{background:#e1e8f2}}
+@media(max-width:860px){body{background:#fff}#wait{background:#00000022}#wait i{background:var(--ink)}#stage{position:relative;inset:auto;height:max(300px,calc(100svh - 312px))}#wait{top:calc((100svh - 312px)/2)}.panel{position:static;width:auto;border-radius:0;padding:20px 20px max(20px,env(safe-area-inset-bottom))}#code{position:static;width:auto;border-radius:0}h1{font-size:23px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div id=stage></div><div id=wait hidden><i></i></div>
+<main class=panel>
+<h1>A few lines of code, a whole little world</h1>
+<div id=names role=group aria-label="Choose a world"></div>
+<label for=number><span id=what></span><output id=shown for=number></output></label>
+<input id=number type=range min=0 max=100 step=1>
+<button id=show type=button aria-expanded=false aria-controls=code></button>
+</main>
+<aside id=code hidden><pre tabindex=0 aria-label="Code"></pre><button id=copy type=button>Copy code</button></aside>
+<script type=module src="./main.js"></script></html>

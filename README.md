@@ -12,7 +12,7 @@ Solid 3D icons that move when something happens in your app. The bell rings, the
 npm install moodmark
 ```
 
-No dependencies. Works with React or plain JavaScript.
+No dependencies. Works with React or plain JavaScript. The [little 3D worlds](#little-3d-worlds) also need `three`.
 
 ## Icons
 
@@ -238,6 +238,100 @@ Then put the picture in your README:
 - The repository has to be public, or the picture won't load.
 - Options: `finish`, `color`, `size`, `branch` and `state`. See [`action.yml`](action.yml).
 
+## Little 3D worlds
+
+Build a small detailed world from a few lines of code. No Blender and no model files: the land, rocks, trees and light are all made in the browser, and your SVGs and moodmark's icons stand in it. One number changes the whole scene.
+
+**[See four worlds and their code](https://moodmark-alpha.vercel.app/places.html)**
+
+```bash
+npm install moodmark three
+```
+
+```html
+<canvas id="island" style="width: 100%; height: 480px"></canvas>
+```
+
+```js
+import { grass, icon, island, palms, world } from "moodmark/worlds";
+
+const scene = await world(document.querySelector("#island"), {
+  land: island(await (await fetch("/logo.svg")).text()), // your logo as an island
+  ground: "sand",
+  light: "noon",
+  water: (value) => 0.3 - value, // the sea falls as the number grows
+  view: { up: 0.6 },
+  place: [palms([-2, 0, 3], [2, 1, 2.4]), icon("trophy", { at: [0, 1] }), grass()],
+});
+
+scene.set(0.8); // from 0 to 1
+```
+
+The world is 12 wide and 12 deep, with `[0, 0]` in the middle. The first number goes right and the second comes towards you. The camera looks from the front right corner, so put tall things at the back and turn things by about `0.6` to face it. Angles are in radians.
+
+| Option | What it does |
+| --- | --- |
+| `land` | `hills()`, `shore()`, `await island(svg)`, or your own `(x, z) => height` |
+| `ground` | `"mud"` (pale cracked clay with grassy patches), `"sand"`, `"snow"` or `"red"` (desert) |
+| `water` | How high the water stands: a number, or `(value) => height`. Leave it out for dry land |
+| `sea` | The color of the water |
+| `light` | `"day"` (dark teal behind), `"sunset"` (orange), `"noon"` (blue) or `"night"` (dark blue) |
+| `back` | Two background colors, `[middle, edges]` |
+| `snow` | How much snow lies on everything, 0 to 1 |
+| `place` | A list of the things below |
+| `value` | The number to start with, 0 to 1 (0.5) |
+| `view` | `{ turn, up, zoom }` (0.6, 0.25, 1). The whole world always fits, and `up` looks from higher |
+| `saved` | Light you saved earlier, so it opens faster |
+| `drag` | `false` stops people turning it |
+| `detail` | `"light"` for less detail. Touch devices get this by themselves |
+| `progress` | A function that gets 0 to 1 while it builds |
+
+| Thing | How to place it |
+| --- | --- |
+| Your drawing | `svg(markup, { at, tall, fat, floats, body })` |
+| Any of the 50 icons | `icon("rocket", { at, tall, color })` |
+| Trees and plants | `tree({ at, tall, leaves })`, `palms([x, z, tall], …)`, `firs([x, z, tall], …)`, `cacti([x, z, tall], …)`, `shrubs([x, z, size], …)`, `grass()`, `driftwood({ at })` |
+| Rocks | `cliff([w, h, d], { at })`, `boulder([x, z, size], …)`, `pebbles()` |
+| Buildings | `cabin({ at, snow, lit })`, `wall({ at, wide, tall, paint, art, ruined })` |
+| Light and smoke | `lamp({ at, lit })`, `smoke({ at, much, low })` |
+| Your own shapes | `block([w, h, d], { at, of })`, `round([[radius, height], …], { at, of })`, where `of` is a color, `"stone"` or `"wood"` |
+
+Things stand on the ground by themselves. Those with `at` also take `turn`, `tilt` (leans to its left), `lean` (leans towards you), `size` and `lift` (how far above the ground).
+
+`moves: (value, time) => ({ y: value * 2 })` moves one with the number, or over `time` in seconds. It adds to `x`, `y`, `z`, `turn`, `tilt` and `lean`, and multiplies `size`, so `size: 0` hides it. `lit`, `much` and the `glow` of a `block` or `round` are functions of the same two. A cabin's windows are lit unless you pass `lit`.
+
+There is one water level for the whole world. To make water creep along a ditch, give its floor a slope in your own `land`.
+
+### Open it faster
+
+The soft light is worked out in the browser the first time. Save it once and ship the file:
+
+```js
+const file = await scene.save(); // a Blob of about 300 KB
+world(canvas, { ...options, saved: "/island.light" });
+```
+
+Save it again after you change the world. If things were added, moved or recolored, the old file is skipped with a warning in the console.
+
+### Good to know
+
+- **React:** building takes a moment, so the component may be gone before it's ready:
+
+  ```jsx
+  useEffect(() => {
+    let gone = false, scene;
+    world(canvas.current, options).then((made) => { if (gone) made.destroy(); else scene = made; });
+    return () => { gone = true; scene?.destroy(); };
+  }, []);
+  ```
+- **Logos as islands:** use a mark without a background, or the island is a square. Thin lines make thin land.
+- **Lights:** up to 8 per world. A cabin uses 3, and each `lamp` or glowing shape uses 1.
+- **One or two per page:** each world has its own WebGL context. Drawing stops off screen and when nothing moves.
+- **Reduced motion:** the number still works, but nothing drifts or glides.
+- **No WebGL 2:** `world()` rejects, so show a picture there.
+- **Screen readers:** give the canvas `role="img"` and an `aria-label`, and keep the number as text nearby.
+- **Tested in desktop Chrome.** It hasn't been tried on real phones yet.
+
 ## Which SVGs work
 
 Any SVG that draws something: gradients, outlines, text, see-through parts, app-icon tiles. It doesn't need a size, and small mistakes in the code are forgiven. Drop shadows and animations inside the file are ignored, because the logo gets its own.
@@ -307,4 +401,4 @@ An agent skill ships in [`skills/moodmark`](skills/moodmark/SKILL.md). Copy it i
 
 ## License
 
-MIT. The demo pages use [Inter](https://github.com/rsms/inter), under the [SIL Open Font License](demo/inter-LICENSE.txt).
+MIT. The worlds include [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh), also [MIT](THIRD-PARTY.txt). The demo pages use [Inter](https://github.com/rsms/inter), under the [SIL Open Font License](demo/inter-LICENSE.txt).

@@ -14,7 +14,8 @@
   "files": [
     "dist",
     "components",
-    "skills"
+    "skills",
+    "THIRD-PARTY.txt"
   ],
   "exports": {
     ".": {
@@ -36,21 +37,29 @@
     "./icons/react": {
       "types": "./dist/icons-react.d.ts",
       "default": "./dist/icons-react.js"
+    },
+    "./worlds": {
+      "types": "./dist/worlds/index.d.ts",
+      "default": "./dist/worlds/index.js"
     }
   },
   "scripts": {
     "build": "tsup && tsc --declaration --emitDeclarationOnly --noEmit false --rootDir src --outDir dist",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.components.json",
-    "test": "node test/moodmark.mjs && node test/tab.mjs && npm run site && node test/components.mjs && node test/showcase.mjs && node test/maker.mjs && node test/landing.mjs && node test/roll.mjs && node test/icons.mjs && node test/make.mjs && node test/city.mjs && node test/uses.mjs && node test/action.mjs && node test/chat.mjs",
+    "test": "node test/moodmark.mjs && node test/tab.mjs && npm run site && node test/components.mjs && node test/showcase.mjs && node test/maker.mjs && node test/landing.mjs && node test/roll.mjs && node test/icons.mjs && node test/make.mjs && node test/city.mjs && node test/places.mjs && node test/uses.mjs && node test/action.mjs && node test/chat.mjs",
     "site": "node demo/build.mjs",
     "action": "esbuild action/render.ts --bundle --minify --format=esm --target=es2022 --outfile=action/page.js",
     "prepublishOnly": "npm run build && npm run typecheck"
   },
   "peerDependencies": {
-    "react": ">=18"
+    "react": ">=18",
+    "three": ">=0.180"
   },
   "peerDependenciesMeta": {
     "react": {
+      "optional": true
+    },
+    "three": {
       "optional": true
     }
   },
@@ -66,6 +75,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.188.0",
+    "three-mesh-bvh": "^0.10.1",
     "tsup": "^9.0.0",
     "typescript": "^7.1.2",
     "zod": "^4.6.7"
