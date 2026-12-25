@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { FINISHES, STATES, type Finish } from "moodmark";
 import { ICONS, type IconName } from "moodmark/icons";
+import type { World } from "moodmark/worlds";
 import { Icon } from "moodmark/icons/react";
 import { Moodmark, type MoodmarkProps, type State } from "moodmark/react";
 import { tabIcon } from "moodmark/tab";
@@ -153,14 +154,24 @@ function Dev({ logo }: { logo: Logo }) {
 }
 
 const WORLDS = { island: { what: "Savings goal", start: 35, shows: "A treasure island. The sea is lower the more you save" }, desert: { what: "Launch progress", start: 60, shows: "A rocket in a red desert, higher the closer you are to launch" }, cabin: { what: "Work done today", start: 70, shows: "A cabin in the snow with more lights on the more you finish" } }, PLACES = Object.keys(WORLDS) as (keyof typeof WORLDS)[];
-/** Ready-made pictures, one for every 5%, because three real worlds would slow this page down. */
+const LIVE = "./live.js", MOVES = !matchMedia("(prefers-reduced-motion: reduce)").matches, PHONE = matchMedia("(pointer: coarse)").matches;
+/** Waits until nobody has scrolled for a moment, because building a world takes the computer's full attention. */
+const settled = () => new Promise<void>((go) => { const done = () => { removeEventListener("scroll", again); go(); }, again = () => { clearTimeout(wait); wait = setTimeout(done, 250); }; let wait = setTimeout(done, 250); addEventListener("scroll", again, { passive: true }); });
+/** A ready-made picture first, one for every 5%. The real world takes its place when it's built, which phones do only when asked. */
 function Worlds() {
-  const [id, setId] = useState(PLACES[0]!), [value, setValue] = useState(WORLDS[id].start), [near, setNear] = useState(false), box = useRef<HTMLDivElement>(null), kept = useRef<HTMLImageElement[]>([]), { what, shows } = WORLDS[id];
+  const [id, setId] = useState(PLACES[0]!), [value, setValue] = useState(WORLDS[id].start), [near, setNear] = useState(false), [still, setStill] = useState(!MOVES), [on, setOn] = useState(false), [asked, setAsked] = useState(!PHONE), box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), live = useRef<World>(undefined), now = useRef(value), kept = useRef<HTMLImageElement[]>([]), { what, shows } = WORLDS[id]; now.current = value;
   useEffect(() => { const seen = new IntersectionObserver(([e]) => { if (e!.isIntersecting) { setNear(true); seen.disconnect(); } }, { rootMargin: "400px" }); seen.observe(box.current!); return () => seen.disconnect(); }, []);
-  useEffect(() => { if (near) kept.current = Array.from({ length: 21 }, (_, i) => Object.assign(new Image(), { src: `./frames/${id}-${i * 5}.webp` })); }, [near, id]);
-  return <div ref={box} className="panel world"><img src={`./frames/${id}-${value}.webp`} loading="lazy" width={1200} height={720} alt={shows} />
+  useEffect(() => { if (near && (still || !asked)) kept.current = Array.from({ length: 21 }, (_, i) => Object.assign(new Image(), { src: `./frames/${id}-${i * 5}.webp` })); }, [near, still, asked, id]);
+  useEffect(() => {
+    if (!near || still || !asked) return; let left = false, world: World | undefined;
+    const build = async () => { const make = ((await import(LIVE)) as typeof import("./places/live"))[id]; await settled(); if (left) return; world = await make(canvas.current!, { value: now.current / 100, saved: `./light/${id}.light` }); if (left) return world.destroy(); live.current = world; world.set(now.current / 100); setOn(true); };
+    build().catch((e) => { console.warn("The little world stays a picture:", e); if (!left) setStill(true); });
+    return () => { left = true; live.current = undefined; setOn(false); world?.destroy(); };
+  }, [near, still, asked, id]);
+  useEffect(() => live.current?.set(value / 100), [value]);
+  return <div ref={box} className="panel world"><div className="view"><img src={`./frames/${id}-${Math.round(value / 5) * 5}.webp`} loading="lazy" width={1200} height={720} alt={shows} /><canvas ref={canvas} data-on={on || undefined} aria-hidden />{PHONE && !still && !on && <button className="btn" disabled={asked} onClick={() => setAsked(true)}>{asked ? "Waking up…" : "Make it move"}</button>}</div>
     <div className="foot"><Options label="World" list={PLACES} value={id} onPick={(next) => { setId(next); setValue(WORLDS[next].start); }} />
-      <label><span>{what}<output>{value}%</output></span><input type="range" min={0} max={100} step={5} value={value} aria-label={what} onChange={(e) => setValue(e.target.valueAsNumber)} /></label></div></div>;
+      <label><span>{what}<output>{value}%</output></span><input type="range" min={0} max={100} step={on ? 1 : 5} value={value} aria-label={what} onChange={(e) => setValue(e.target.valueAsNumber)} /></label></div></div>;
 }
 
 const roots = new Map<string, ReturnType<typeof createRoot>>(), put = (q: string, what: ReactNode) => { if (!roots.has(q)) roots.set(q, createRoot($(q))); roots.get(q)!.render(what); };

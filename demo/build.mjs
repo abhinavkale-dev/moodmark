@@ -30,5 +30,7 @@ for (const [page, entry] of [["index.html", "main.tsx"], ["components.html", "co
   if (page === "game.html") writeFileSync(at("site/404.html"), html.replaceAll('href="./', 'href="/'));
   console.log(`site/${page} ${Math.round(html.length / 1024)} KB`);
 }
+// The worlds on the home page load when they're needed.
+await build({ entryPoints: [at("demo/places/live.ts")], outfile: at("site/live.js"), bundle: true, minify: true, format: "esm", target: "es2022", alias: { "moodmark/worlds": at("dist/worlds/index.js") }, logLevel: "error" });
 // The steamroller on its own, for one line on any page.
 await build({ stdin: { contents: 'import { roll } from "./roll"; void roll();', resolveDir: at("demo"), loader: "ts" }, outfile: at("site/roll.js"), bundle: true, minify: true, format: "iife", target: "es2022", logLevel: "error" });

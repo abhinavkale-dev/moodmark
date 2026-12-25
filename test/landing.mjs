@@ -1,16 +1,19 @@
 // Uses the landing page like a visitor. `npm run build && npm run site` first.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
 const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu"] });
 const site = new URL("../site/index.html", import.meta.url), ring = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><circle cx="12" cy="12" r="9"/></svg>');
 const open = async (options = {}) => {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, ...options }), page = await context.newPage(), errors = [];
+  const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, ...options }), page = await context.newPage(), errors = [], asked = [];
+  // Files load the way they do on the web. Pages read straight from disk may not load scripts.
+  await page.route("http://moodmark.localhost/**", (r) => { const file = new URL(`.${new URL(r.request().url()).pathname}`, site); asked.push(file.href); return existsSync(file) ? r.fulfill({ path: fileURLToPath(file) }) : r.fulfill({ status: 404, body: "" }); });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await page.goto(site.href); await page.locator("#give").waitFor();
-  return { page, press: (name) => page.getByRole("button", { name, exact: true }).click(), see: (words, ms = 6000) => page.getByText(words, { exact: true }).first().waitFor({ timeout: ms }), code: (q) => page.locator(`${q} .code pre`).textContent(), done: async () => { assert.deepEqual(errors, []); await context.close(); } };
+  await page.goto("http://moodmark.localhost/index.html"); await page.locator("#give").waitFor();
+  return { page, asked, press: (name) => page.getByRole("button", { name, exact: true }).click(), see: (words, ms = 6000) => page.getByText(words, { exact: true }).first().waitFor({ timeout: ms }), code: (q) => page.locator(`${q} .code pre`).textContent(), done: async () => { assert.deepEqual(errors, []); await context.close(); } };
 };
 const upload = (page, name, buffer, mimeType = "image/svg+xml") => page.setInputFiles("#file", { name, mimeType, buffer });
 const picture = (page, q) => page.locator(q).evaluate((c) => c.toDataURL());
@@ -79,9 +82,19 @@ const tests = {
     for (let i = 0; i < wanted + 20; i++) { await page.keyboard.press("Tab"); const spot = await page.evaluate(() => { const e = document.activeElement; if (e === document.body) return; e.dataset.n ??= String(document.querySelectorAll("[data-n]").length); const ring = e.matches(".mm-hidden") ? e.nextElementSibling.querySelector("label") : e; return [e.dataset.n, getComputedStyle(ring).outlineStyle, e.matches("a, button, input")]; }); if (spot) { assert.notEqual(spot[1], "none"); if (spot[2]) reached.add(spot[0]); } }
     assert.equal(reached.size, wanted); await page.getByRole("button", { name: "Add to bag" }).focus(); await page.keyboard.press("Enter"); await see("1 plant in your bag"); await page.getByLabel("Hours left today").focus(); await page.keyboard.press("ArrowLeft"); await see("29 days, 19 hours left"); await done();
   },
-  async "worlds: the number changes the picture"() {
-    const { page, press, done } = await open(), img = page.locator(".world img"), look = async () => { await page.waitForFunction(() => { const i = document.querySelector(".world img"); return i.complete && i.naturalWidth === 1200; }); return (await img.screenshot()).toString("base64"); };
-    await img.scrollIntoViewIfNeeded(); for (const name of ["Island", "Desert", "Cabin"]) { await press(name); const from = await look(); await page.locator(".world input").fill("100"); await page.getByText("100%", { exact: true }).waitFor(); assert.notEqual(await look(), from); } await done();
+  async "worlds: without motion, the number changes the picture"() {
+    const { page, press, done } = await open({ reducedMotion: "reduce" }), img = page.locator(".world img"), look = async () => { await page.waitForFunction(() => { const i = document.querySelector(".world img"); return i.complete && i.naturalWidth === 1200; }); return (await img.screenshot()).toString("base64"); };
+    await img.scrollIntoViewIfNeeded(); for (const name of ["Island", "Desert", "Cabin"]) { await press(name); const from = await look(); await page.locator(".world input").fill("100"); await page.getByText("100%", { exact: true }).waitFor(); assert.notEqual(await look(), from); } assert.equal(await page.locator(".world canvas[data-on]").count(), 0); await done();
+  },
+  async "worlds: the real one loads when you get there, and moves"() {
+    const { page, press, asked, done } = await open(), alive = page.locator(".world canvas[data-on]"), shot = async () => (await page.locator(".world .view").screenshot()).toString("base64"); await page.waitForTimeout(500); assert.ok(!asked.some((u) => u.endsWith("live.js")), "nothing heavy at the top of the page");
+    await page.locator(".world").scrollIntoViewIfNeeded(); await alive.waitFor(); await page.waitForTimeout(600); const from = await shot(); await page.waitForTimeout(300); assert.notEqual(await shot(), from);
+    // Quick changes of mind end on the last pick.
+    await press("Desert"); await press("Cabin"); await press("Desert"); await alive.waitFor({ timeout: 40000 }); await page.locator(".world input").fill("93"); await page.getByText("93%", { exact: true }).waitFor(); await done();
+  },
+  async "worlds: a phone shows a picture until you ask"() {
+    const { page, asked, done } = await open({ viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true }), wake = page.getByRole("button", { name: "Make it move" }); await wake.scrollIntoViewIfNeeded(); await page.waitForTimeout(800); assert.ok(!asked.some((u) => u.endsWith("live.js")));
+    assert.ok((await wake.boundingBox()).height >= 40); await wake.tap(); await page.locator(".world canvas[data-on]").waitFor({ timeout: 40000 }); assert.equal(await page.getByRole("button", { name: /Make it move|Waking up/ }).count(), 0); await done();
   },
   async "phone: fits, big enough to tap, and works by touch"() {
     for (const width of [320, 390]) {

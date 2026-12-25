@@ -1,13 +1,15 @@
 // Drives the steamroller over real pages. `npm run build && npm run site` first.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
 const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu"] }), script = readFileSync(new URL("../site/roll.js", import.meta.url), "utf8");
 const open = async (file, options = {}) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options }), page = await context.newPage(), errors = [];
   page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await page.goto(new URL(`../site/${file}`, import.meta.url).href); await page.waitForTimeout(1200);
+  await page.route("http://moodmark.localhost/**", (r) => { const path = fileURLToPath(new URL(`../site${new URL(r.request().url()).pathname}`, import.meta.url)); return existsSync(path) ? r.fulfill({ path }) : r.fulfill({ status: 404, body: "" }); });
+  await page.goto(`http://moodmark.localhost/${file}`); await page.waitForTimeout(1200);
   const bar = page.locator("html > div").last(), start = async () => { if (file === "index.html") await page.locator("#roll").click(); else await page.addScriptTag({ content: script }); };
   return { page, bar, start, riding: () => page.waitForFunction(() => document.body.style.transform.length > 10, null, { timeout: 20000 }), solid: () => page.getByText("Your page is solid").waitFor({ timeout: 20000 }), done: async () => { assert.deepEqual(errors, []); await context.close(); } };
 };
