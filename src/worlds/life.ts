@@ -6,11 +6,11 @@ import { hue, iconPieces, type Part, type Put, type Spot, type Stage } from "./p
 import { clamp, ease, join, lerp, move, piece, rnd, sheet, skin, solid, span, turned, type Piece } from "./shapes";
 
 /** What someone is busy with. */
-export type Does = "stand" | "walk" | "wave" | "dig" | "fish" | "sit" | "sleep" | "dance" | "cheer";
-export interface Person extends Omit<Spot, "moves"> {
+export type Does = "stand" | "walk" | "wave" | "dig" | "fish" | "sit" | "sleep" | "dance" | "cheer" | "push" | "run";
+export interface Person extends Spot {
   /** Their height. */ tall?: number;
   /** The color of their clothes. */ wears?: string;
-  /** What they do. It can follow the number: `(value) => (value > 0.9 ? "cheer" : "dig")`. */ does?: Does | ((value: number) => Does);
+  /** What they do. It can follow the number: `(value) => (value > 0.9 ? "cheer" : "dig")`. */ does?: Does | ((value: number, time: number) => Does);
   /** Corners of the round they walk, over and over. */ path?: [x: number, z: number][];
   /** One of moodmark's icons, held up high. */ holds?: IconName;
   /** They turn up once the number gets here. */ joins?: number;
@@ -32,6 +32,8 @@ const POSES: Record<Does | "swim", (t: number) => Partial<Bones>> = {
   sleep: (t) => ({ lean: -1.5, hop: 0.13, sideA: 1.1, sideB: 0.6, legA: 0.05, legB: 0.18, flat: Math.sin(t * 1.5) * 0.045, cock: 0.22 }),
   dance: (t) => { const s = Math.sin(t * 5.2); return { hop: Math.abs(s) * 0.07, turn: Math.sin(t * 2.6) * 0.6, tilt: s * 0.14, cock: -s * 0.2, sideA: 1.5 + s * 1.1, sideB: 1.5 - s * 1.1, legA: s * 0.35, legB: -s * 0.35, flat: -Math.abs(Math.cos(t * 5.2)) * 0.05 }; },
   cheer: (t) => { const u = Math.abs(Math.sin(t * 5)); return { hop: u * 0.17, sideA: 2.15 + Math.sin(t * 15) * 0.25, sideB: 2.15 - Math.sin(t * 15) * 0.25, legA: u * 0.3, legB: -u * 0.3, flat: u < 0.25 ? -0.1 * (1 - u * 4) : 0.03, nod: -0.2 }; },
+  push: (t) => { const s = Math.sin(t * 7); return { legA: s * 0.75 - 0.2, legB: -s * 0.75 - 0.2, armA: 1.5, armB: 1.5, sideA: -0.05, sideB: -0.05, lean: 0.42 + Math.abs(s) * 0.05, nod: -0.25, hop: Math.abs(Math.cos(t * 7)) * 0.02 }; },
+  run: (t) => { const s = Math.sin(t * 15); return { legA: s * 1.15, legB: -s * 1.15, armA: -s * 1.1 + 0.3, armB: s * 1.1 + 0.3, sideA: 0.3, sideB: 0.3, hop: Math.abs(Math.cos(t * 15)) * 0.09, lean: 0.24, tilt: s * 0.06, flat: Math.cos(t * 30) * 0.03, nod: -0.12 }; },
   swim: (t) => ({ lean: 0.35, armA: 1.5 + Math.sin(t * 4) * 0.9, armB: 1.5 + Math.sin(t * 4 + 2.6) * 0.9, legA: Math.sin(t * 9) * 0.4, legB: -Math.sin(t * 9) * 0.4, nod: -0.35, hop: Math.sin(t * 2) * 0.02 }),
 };
 const CLOTHES = ["#2f6bff", "#f2b33d", "#ef5b4c", "#19a37b", "#f1ece0", "#8a5cf0"], SOIL = { mud: "#b7a68b", sand: "#dcc59b", snow: "#eef3fb", red: "#c0603c" };
@@ -46,16 +48,17 @@ const limb = (long: number, r: number, end: number) => turned([[0, 0.02], [r * 0
 /** Someone small, with your SVG for a head. Tap them and they jump. */
 export const folk = (svg: string, o: Person = {}): Part => ({ build: (s) => person(s, svg, o) });
 async function person(s: Stage, svg: string, o: Person, seat?: { at: T.Matrix4; spot: T.Matrix4 }) {
-  const H = o.tall ?? 1.2, does = o.does ?? (o.path ? "walk" : "stand"), task = typeof does === "function" ? does : () => does, all = new Set([0, 0.25, 0.5, 0.75, 1].map(task)); for (const d of all) if (!(d in POSES)) throw new Error(`moodmark: nobody can "${d}". Use ${Object.keys(POSES).filter((k) => k !== "swim").join(", ")}.`); if (all.has("walk") && (o.path?.length ?? 0) < 2) throw new Error("moodmark: someone who walks needs a `path` with at least two corners.");
-  let mine = heads.get(s); if (!mine) heads.set(s, (mine = new Map())); const made = mine.get(svg) ?? solid(svg, HEAD, { fat: 0.85, raise: 0.012, cells: 34 }); mine.set(svg, made); const { piece: head, map, main } = await made, face = { ...head, pos: head.pos.map((v) => (v * H * 0.56) / HEAD) };
+  const H = o.tall ?? 1.2, does = o.does ?? (o.path ? "walk" : "stand"), task = typeof does === "function" ? does : () => does, all = new Set([0, 0.25, 0.5, 0.75, 1].map((v) => task(v, 0))); for (const d of all) if (!(d in POSES)) throw new Error(`moodmark: nobody can "${d}". Use ${Object.keys(POSES).filter((k) => k !== "swim").join(", ")}.`); if (all.has("walk") && (o.path?.length ?? 0) < 2) throw new Error("moodmark: someone who walks needs a `path` with at least two corners.");
+  let mine = heads.get(s); if (!mine) heads.set(s, (mine = new Map())); const made = mine.get(svg) ?? solid(svg, HEAD, { fat: 0.85, raise: 0.012, cells: Math.round(34 * Math.max(1, s.fine)) }); mine.set(svg, made); const { piece: head, map, main } = await made, /** The drawing is only on the front. */ face = { ...head, pos: head.pos.map((v) => (v * H * 0.56) / HEAD), uv: head.uv.map((v, i) => (i % 3 === 2 && head.nor[i]! < 0 ? 0 : v)) };
   const phase = rnd() * 20, wears = o.wears ?? CLOTHES[Math.floor(rnd() * CLOTHES.length)]!, pants = "#2b3040", parts: { at: T.Matrix4; from: () => T.Matrix4 }[] = [], b: Bones = { ...REST }, root = new T.Matrix4(), body = new T.Matrix4();
   // The round they walk: along each side, then a short rest at the corner.
   const corners = o.path ?? [], legs = corners.map((a, i) => { const c = corners[(i + 1) % corners.length]!, long = Math.hypot(c[0] - a[0], c[1] - a[1]); return { a, c, go: long / (H * 0.8), rest: span(0.2, 1.6) }; }), round = legs.reduce((n, l) => n + l.go + l.rest, 0);
   const start = o.at ?? corners[0] ?? [0, 0]; let last = 0, walked = rnd() * round, dir = o.turn ?? 0.6, tapped = -9, near = false, here = 0, speed = 0, digging = 0;
   const step = (v: number, t: number, level: number, still = false) => {
-    const dt = clamp(t - last, 0, 0.1), snap = still || t <= last, soft = snap ? 1 : 1 - Math.exp(-dt * 9); last = t; const time = t + phase; let act: Does | "swim" = task(v), [x, z] = start, aim = o.turn ?? 0.6;
-    if (corners.length) { if (act === "walk") walked = (walked + dt) % round; let u = walked; for (const l of legs) { if (u < l.go + l.rest) { const k = Math.min(1, u / l.go); x = lerp(l.a[0], l.c[0], k); z = lerp(l.a[1], l.c[1], k); aim = Math.atan2(l.c[0] - l.a[0], l.c[1] - l.a[1]); if (k === 1 && act === "walk") act = "stand"; break; } u -= l.go + l.rest; } if (task(v) !== "walk") aim = o.turn ?? 0.6; }
-    let y = s.top(x, z) + (o.lift ?? 0); const deep = level - y; if (!seat && deep > H * 0.4) { y = level - H * 0.4; act = "swim"; }
+    const dt = clamp(t - last, 0, 0.1), snap = still || t <= last, soft = snap ? 1 : 1 - Math.exp(-dt * 9); last = t; const time = t + phase; let act: Does | "swim" = task(v, t), [x, z] = start, aim = o.turn ?? 0.6;
+    if (corners.length) { if (act === "walk") walked = (walked + dt) % round; let u = walked; for (const l of legs) { if (u < l.go + l.rest) { const k = Math.min(1, u / l.go); x = lerp(l.a[0], l.c[0], k); z = lerp(l.a[1], l.c[1], k); aim = Math.atan2(l.c[0] - l.a[0], l.c[1] - l.a[1]); if (k === 1 && act === "walk") act = "stand"; break; } u -= l.go + l.rest; } if (task(v, t) !== "walk") aim = o.turn ?? 0.6; }
+    const own = o.moves?.(v, t); x += own?.x ?? 0; z += own?.z ?? 0; aim += own?.turn ?? 0;
+    let y = s.top(x, z) + (o.lift ?? 0) + (own?.y ?? 0); const deep = level - y; if (!seat && deep > H * 0.4) { y = level - H * 0.4; act = "swim"; }
     if (near && act !== "sleep" && t - tapped > 1.1) act = "wave";
     const p: Bones = { ...REST, ...POSES[act](time) }; if (o.holds) { p.sideA = 2.3; p.sideB = 2.3; p.armA = p.armB = 0; }
     for (const k of BONES) b[k] += (p[k] - b[k]) * soft; dir += Math.atan2(Math.sin(aim - dir), Math.cos(aim - dir)) * (snap ? 1 : 1 - Math.exp(-dt * 6)); digging = act === "dig" ? 1 : 0;
@@ -67,7 +70,7 @@ async function person(s: Stage, svg: string, o: Person, seat?: { at: T.Matrix4; 
     body.copy(root).multiply(new T.Matrix4().makeScale(wide, 1 + b.flat - land * 0.16, wide)); for (const q of parts) q.at.copy(body).multiply(q.from()); if (tapping) { tapping.at.set(0, H * 0.55, 0).applyMatrix4(root); tapping.r = H * 0.5 * here; }
   };
   const tapping = { at: new T.Vector3(), r: H * 0.5, hit: () => { tapped = last; }, near: (on: boolean) => { near = on; } }, up = () => clamp((last - tapped) / 0.75) < 1 && last > tapped;
-  const add = (p: Piece, look: Look, tint: Put["tint"], from: () => T.Matrix4) => { const at = new T.Matrix4(); parts.push({ at, from }); puts.push([p, { look, tint, at, moving: true, blocks: false, cell: 0.14 }]); }, puts: [Piece, Put][] = [], cloth = hue(wears), dark = hue(pants);
+  const add = (p: Piece, look: Look, tint: Put["tint"], from: () => T.Matrix4) => { const at = new T.Matrix4(); parts.push({ at, from }); puts.push([p, { look, tint, at, moving: !o.rests, cell: 0.14 }]); }, puts: [Piece, Put][] = [], cloth = hue(wears), dark = hue(pants);
   add(clean(face), { kind: "toy", map, wear: s.surface("rock") }, main.toArray() as Put["tint"], () => move(0, H * 0.42, 0, b.look, 1, b.nod, b.cock).multiply(DOWN));
   add(turned([[0, 0.17], [0.09, 0.17], [0.135, 0.2], [0.145, 0.27], [0.12, 0.38], [0.075, 0.45], [0, 0.46]].map(([r, y]) => [r! * H, y! * H]), 20), flesh(wears), cloth, () => new T.Matrix4());
   for (const n of [1, -1] as const) {

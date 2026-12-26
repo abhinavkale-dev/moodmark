@@ -66,14 +66,17 @@ const S = 220;
 /** An SVG as a small picture, and how far every pixel is inside its outline. */
 export async function outline(svg: string) {
   if (!/<svg[\s>]/.test(svg)) throw new Error("moodmark: this isn't SVG markup. Pass the text of the file, starting with <svg.");
-  const img = new Image(); img.src = `data:image/svg+xml,${encodeURIComponent(svg.replace(/<svg([^>]*)>/, (_, a: string) => `<svg${a.replace(/\s(width|height)="[^"]*"/g, "")} width="1024" height="1024">`))}`; await img.decode();
+  const img = new Image(); img.src = `data:image/svg+xml,${encodeURIComponent(svg.replace(/<svg([^>]*)>/, (_, a: string) => `<svg${a.replace(/\s(width|height)="[^"]*"/g, "")} width="1024" height="1024">`))}`; await img.decode(); return { img, ...inked(img) };
+}
+/** The same for any picture. */
+export function inked(img: CanvasImageSource) {
   const c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(img, 0, 0, S, S); const px = g.getImageData(0, 0, S, S).data;
   let lo = S, hi = 0, left = S, right = 0; for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) if (px[(j * S + i) * 4 + 3]! > 127) { lo = Math.min(lo, j); hi = Math.max(hi, j); left = Math.min(left, i); right = Math.max(right, i); } if (hi < lo) throw new Error("moodmark: this SVG draws nothing.");
   const field = (inside: (i: number) => boolean) => { const far = (want: boolean) => { const f = new Float32Array(S * S).fill(1e9); for (let i = 0; i < S * S; i++) if (inside(i) === want) f[i] = 0; const pass = (at: (k: number) => number) => nearest(S, (k) => f[at(k)]!, (k, v) => { f[at(k)] = v; }); for (let i = 0; i < S; i++) pass((k) => k * S + i); for (let j = 0; j < S; j++) pass((k) => j * S + k); return f; }, a = far(false), b = far(true), d = new Float32Array(S * S); for (let i = 0; i < S * S; i++) d[i] = a[i]! ? Math.sqrt(a[i]!) - 0.5 : 0.5 - Math.sqrt(b[i]!); return d; };
   const soften = (d: Float32Array, n: number) => { for (let k = 0; k < n; k++) for (const s of [1, S]) { const w = d.slice(); for (let j = 1; j < S - 1; j++) for (let i = 1; i < S - 1; i++) { const q = j * S + i; d[q] = (w[q - s]! + 2 * w[q]! + w[q + s]!) / 4; } } return d; };
   /** Reads a field between its pixels. */
   const read = (f: Float32Array, x: number, y: number) => { const u = clamp(x, 0, S - 1.001), v = clamp(y, 0, S - 1.001), i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, q = j * S + i; return (f[q]! * (1 - s) + f[q + 1]! * s) * (1 - t) + (f[q + S]! * (1 - s) + f[q + S + 1]! * s) * t; };
-  return { img, px, size: S, lo, hi, left, right, field, soften, read };
+  return { px, size: S, lo, hi, left, right, field, soften, read };
 }
 
 /** Any SVG as a plump solid: its outline is blown up like a cushion, and every shape drawn on top is raised a little. `tall` is its height; it stands on y 0. */
