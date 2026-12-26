@@ -87,10 +87,10 @@ async function make(canvas: HTMLCanvasElement, o: WorldOptions): Promise<World> 
   const lost = () => new Error("moodmark: the graphics card gave up on this world. Try `detail: \"light\"`, or place fewer things."), dead = () => r.getContext().isContextLost();
   if (o.saved !== undefined) try { const s = o.saved, file = s instanceof ArrayBuffer ? s : s instanceof Blob ? await s.arrayBuffer() : await fetch(s).then((a) => { if (!a.ok) throw new Error(`the file could not be loaded (${a.status})`); return a.arrayBuffer(); }); light = await unpack(file, key); if (light.length !== things.length || (await like(light)) > 0.05) { light = undefined; throw new Error("the world has changed since it was saved"); } finish(); } catch (e) { console.warn(`moodmark: the saved light wasn't used, because ${(e as Error).message}. It is being worked out again.`); }
   report(0.65); await breathe();
-  if (!light) { tracer = new (await import("./trace")).Tracer(r, lit, { skyTop: film.u.skyTop, skyLow: film.u.skyLow, sunDir: film.u.sunDir, SUN: film.u.SUN }); for (let i = 0; i < 3; i++) tracer.step(); await like(await tracer.read()); }
+  if (!light) { tracer = new (await import("./trace")).Tracer(r, lit, { skyTop: film.u.skyTop, skyLow: film.u.skyLow, sunDir: film.u.sunDir, SUN: film.u.SUN }); for (let i = 0; i < 3; i++) await tracer.step(); await like(await tracer.read()); }
   await breathe(); if (dead()) throw lost(); report(1);
   canvas.addEventListener("webglcontextlost", () => { if (gone) return; gone = true; cancelAnimationFrame(frame); const e = lost(); console.error(e.message); fail(e); }, { once: true });
-  const trace = async () => { if (!tracer) return; for (const stop of [12, PATHS]) { while (tracer.done < stop) { if (gone) return; tracer.step(); await new Promise((f) => setTimeout(f, 8)); } const all = await tracer.read(); if (gone) return; light = all; await like(all); if (gone) return; dirty = true; } tracer.dispose(); tracer = undefined; finish(); };
+  const trace = async () => { if (!tracer) return; for (const stop of [12, PATHS]) { while (tracer.done < stop) { if (gone) return; await tracer.step(); if (gone) return; await new Promise((f) => setTimeout(f, 8)); } const all = await tracer.read(); if (gone) return; light = all; await like(all); if (gone) return; dirty = true; } tracer.dispose(); tracer = undefined; finish(); };
 
   // The live part.
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches; let dirty = true, seen = true, frame = 0, last = 0, clock = 0, turn = 0, to = 0, grab = NaN, from = 0;

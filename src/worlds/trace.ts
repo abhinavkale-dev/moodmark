@@ -1,5 +1,6 @@
 // Follows light around a world on the graphics card. Only loaded when there is no saved light.
 import * as T from "three";
+import { caughtUp } from "./film";
 import { FloatVertexAttributeTexture, MeshBVH, MeshBVHUniformStruct, SAH, shaderIntersectFunction, shaderStructs } from "three-mesh-bvh";
 import { SKY, Spots, spots, type Lit } from "./light";
 
@@ -25,7 +26,12 @@ sum=min(sum,vec3(12.));o0+=vec4(sum,1.);o1+=vec4(first*dot(sum,vec3(.3,.59,.11))
     this.quad.material = this.m; this.quad.frustumCulled = false; this.scene.add(this.quad); this.trash = [bvh as unknown as { dispose(): void }, colors, at, facing, this.a, this.b, this.m, this.quad.geometry];
   }
   /** Follows four more paths from every spot. */
-  step() { const u = this.m.uniforms as Record<string, T.IUniform>, { r } = this, was = r.getRenderTarget(); u.was0!.value = this.a.textures[0]; u.was1!.value = this.a.textures[1]; u.turn!.value = ++this.done; r.setRenderTarget(this.b); r.render(this.scene, this.cam); [this.a, this.b] = [this.b, this.a]; r.setRenderTarget(was); }
+  async step() {
+    const u = this.m.uniforms as Record<string, T.IUniform>, { r, size: W, b } = this, rows = Math.ceil(2 ** 18 / W); u.was0!.value = this.a.textures[0]; u.was1!.value = this.a.textures[1]; u.turn!.value = ++this.done; b.scissorTest = true;
+    // Strip by strip: a graphics card stops anything that takes it too long.
+    for (let y = 0; y < W; y += rows) { const was = r.getRenderTarget(); b.scissor.set(0, y, W, Math.min(rows, W - y)); r.setRenderTarget(b); r.render(this.scene, this.cam); r.setRenderTarget(was); await caughtUp(r); if (this.gone) return; }
+    [this.a, this.b] = [b, this.a];
+  }
   /** Waits for the graphics card, then fills every spot with the light so far. */
   async read() {
     const W = this.size, c = new Float32Array(W * W * 4), d = new Float32Array(W * W * 4); await this.r.readRenderTargetPixelsAsync(this.a, 0, 0, W, W, c, undefined, 0); await this.r.readRenderTargetPixelsAsync(this.a, 0, 0, W, W, d, undefined, 1); let o = 0;
@@ -33,7 +39,8 @@ sum=min(sum,vec3(12.));o0+=vec4(sum,1.);o1+=vec4(first*dot(sum,vec3(.3,.59,.11))
     return this.spots;
   }
   get count() { return this.n; }
-  dispose() { for (const t of this.trash) t.dispose(); }
+  private gone = false;
+  dispose() { this.gone = true; for (const t of this.trash) t.dispose(); }
 }
 
 // ---- saved light --------------------------------------------------------------------------

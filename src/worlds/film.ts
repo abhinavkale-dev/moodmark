@@ -6,6 +6,8 @@ import type { Piece } from "./shapes";
 import { texture } from "./noise";
 
 export type Look = { kind: "painted" | "stone"; surface: Surface; scale?: number; tint?: string } | { kind: "leaf"; from: string; to: string; /** How far the wind moves all of it, not only the tips. */ sway?: number } | { kind: "toy"; map: T.Texture; wear: Surface; /** Cloth in the wind, held at its left. */ sway?: number } | { kind: "plain"; color: string; rough?: number; metal?: number; wear?: Surface; /** A clean cut, which water never touches. */ cut?: boolean } | { kind: "glow"; /** Falls like snow, over and over, from this high. */ falls?: number; color: string; /** How bright it is now. */ power: { value: number } } | { kind: "floor" };
+/** Waits until the graphics card has drawn everything so far. */
+export async function caughtUp(r: T.WebGLRenderer) { const gl = r.getContext() as WebGL2RenderingContext, sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (!sync) return; do await new Promise((f) => setTimeout(f)); while (gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.UNSIGNALED); gl.deleteSync(sync); }
 /** A light that shines on what is near it. */
 export interface Lamp { at: T.Vector3; color: string; power: { value: number } }
 const LAMPS = 8, FOV = 15;
