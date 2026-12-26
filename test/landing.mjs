@@ -92,6 +92,12 @@ const tests = {
     // Quick changes of mind end on the last pick.
     await press("Desert"); await press("Cabin"); await press("Desert"); await alive.waitFor({ timeout: 40000 }); await page.locator(".world input").fill("93"); await page.getByText("93%", { exact: true }).waitFor(); await done();
   },
+  async "clips: phones load only the small files, computers only the big ones"() {
+    for (const [phone, options] of [[true, { viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true }], [true, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }], [false, {}]]) {
+      const { page, asked, done } = await open(options), clips = page.locator("#clips video"); for (const clip of await clips.all()) { await clip.scrollIntoViewIfNeeded(); await clip.evaluate((v) => new Promise((go) => { if (v.currentTime > 0.2) go(); else v.ontimeupdate = () => v.currentTime > 0.2 && go(); })); }
+      const got = [...new Set(asked.filter((u) => u.endsWith(".mp4")).map((u) => u.split("/").pop()))].sort(); assert.deepEqual(got, ["donut", "explain", "story"].map((c) => `${c}${phone ? "-phone" : ""}.mp4`)); await done();
+    }
+  },
   async "worlds: a phone shows a picture until you ask"() {
     const { page, asked, done } = await open({ viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true }), wake = page.getByRole("button", { name: "Make it move" }); await wake.scrollIntoViewIfNeeded(); await page.waitForTimeout(800); assert.ok(!asked.some((u) => u.endsWith("live.js")));
     assert.ok((await wake.boundingBox()).height >= 40); await wake.tap(); await page.locator(".world canvas[data-on]").waitFor({ timeout: 40000 }); assert.equal(await page.getByRole("button", { name: /Make it move|Waking up/ }).count(), 0); await done();
