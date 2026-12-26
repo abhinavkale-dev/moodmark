@@ -66,6 +66,7 @@
   "devDependencies": {
     "@ai-sdk/react": "^4.0.215",
     "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",
     "ai": "^7.1.19",
     "esbuild": "^0.28.2",
